@@ -30,3 +30,11 @@ Daily at 08:00 UTC (13:00 Pakistan time). GitHub may delay scheduled runs.
 2. Add independent source verification and a strict low-risk publishing gate.
 3. Integrate official YouTube and Meta publishing APIs after account authorization.
 4. TikTok remains manual unless approved Content Posting API access is available.
+
+
+## Private anime presenter storage
+1. Create a Cloudflare R2 Standard bucket and keep it private.
+2. Upload the anime presenter clip as `presenter/desk.mp4`.
+3. Create an R2 API token limited to Object Read for this bucket.
+4. Add GitHub Actions secrets: `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`.
+5. Never upload the clip or credentials to this public repository. The workflow downloads it into temporary runner storage and removes it after rendering.
