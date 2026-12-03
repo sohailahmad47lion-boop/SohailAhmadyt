@@ -41,7 +41,7 @@ Truth and ethics:
 - No defamatory claims against named companies or people without strong, attributable evidence.
 - Avoid clickbait, fake urgency and guaranteed earning claims.
 
-Each video should have a clear hook, practical explanation and useful takeaway. Spoken content should be concise and engaging.
+Each video should have a clear hook, practical explanation and useful takeaway. Spoken content should be concise and engaging. Return 8-12 short aligned sentence segments per video. Each segment must contain both "roman" (spoken subtitle) and "urdu" (same sentence in Urdu script for the Urdu voice). Preserve exact meaning and order. Do not return a single script field.
 
 Return ONLY valid JSON:
 {
@@ -49,7 +49,7 @@ Return ONLY valid JSON:
     {
       "title": "Roman Urdu title",
       "hook": "Roman Urdu opening hook",
-      "script": "complete Roman Urdu narration",
+      "segments": [{"roman": "one short Roman Urdu spoken sentence", "urdu": "same sentence in Urdu script for TTS"}],
       "caption": "Roman Urdu caption including region caveat if needed",
       "hashtags": ["#..."],
       "sources": ["https://..."]
