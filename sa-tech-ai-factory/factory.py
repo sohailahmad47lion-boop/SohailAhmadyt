@@ -3,10 +3,13 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 import edge_tts
 from google import genai
+import boto3
+from botocore.config import Config
 
 ROOT = Path(__file__).parent
 OUT = ROOT / "output"
 ASSETS = ROOT / "assets"
+ASSETS.mkdir(exist_ok=True)
 OUT.mkdir(exist_ok=True)
 API_KEY = os.environ.get("GEMINI_API_KEY")
 if not API_KEY:
@@ -16,6 +19,20 @@ MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
 VOICE = os.environ.get("TTS_VOICE", "ur-PK-AsadNeural")
 RATE = os.environ.get("TTS_RATE", "+15%")
 client = genai.Client(api_key=API_KEY)
+
+def fetch_private_presenter():
+    account = os.environ.get('R2_ACCOUNT_ID')
+    bucket = os.environ.get('R2_BUCKET')
+    access = os.environ.get('R2_ACCESS_KEY_ID')
+    secret = os.environ.get('R2_SECRET_ACCESS_KEY')
+    if not all([account, bucket, access, secret]):
+        print('Private R2 presenter not configured; using static background.')
+        return
+    s3 = boto3.client('s3', endpoint_url='https://' + account + '.r2.cloudflarestorage.com',
+        aws_access_key_id=access, aws_secret_access_key=secret, region_name='auto',
+        config=Config(signature_version='s3v4'))
+    s3.download_file(bucket, os.environ.get('R2_PRESENTER_OBJECT','presenter/desk.mp4'), str(ASSETS / 'desk.mp4'))
+
 
 PROMPT = """
 You are the editorial researcher and scriptwriter for SA Tech, a Roman Urdu technology-awareness channel for Urdu/Hindi-speaking audiences in Pakistan, India, Bangladesh, Nepal and diaspora communities in the Gulf, UK, USA and elsewhere.
@@ -142,6 +159,7 @@ def make_video(item,index):
     print(f"Created {mp4}")
 
 def main():
+    fetch_private_presenter()
     response=client.models.generate_content(model=MODEL,contents=PROMPT,
         config={"temperature":0.35,"response_mime_type":"application/json"})
     data=json.loads(response.text)
@@ -149,5 +167,8 @@ def main():
     if len(videos)!=2: raise ValueError("Gemini must return exactly two videos.")
     (OUT/"daily_plan.json").write_text(json.dumps(videos,ensure_ascii=False,indent=2),encoding="utf-8")
     for i,item in enumerate(videos,1): make_video(item,i)
+    for folder in (ASSETS, OUT):
+        for p in folder.glob('*'):
+            if p.is_file(): p.unlink()
 
 if __name__=="__main__": main()
