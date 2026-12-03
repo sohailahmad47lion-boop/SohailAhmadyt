@@ -41,6 +41,12 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: sa-tech-videos
-          path: sa-tech-ai-factory/output/
+          # Keep only deliverables; never store intermediate audio, subtitle, image or temp files.
+          path: |
+            sa-tech-ai-factory/output/*.mp4
+            sa-tech-ai-factory/output/*.json
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 1
+      - name: Remove temporary render files
+        if: always()
+        run: rm -rf sa-tech-ai-factory/output/*
