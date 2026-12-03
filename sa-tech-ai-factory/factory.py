@@ -19,7 +19,7 @@ if not API_KEY:
     raise SystemExit("Missing GEMINI_API_KEY environment secret.")
 
 client = genai.Client(api_key=API_KEY)
-MODEL_NAME = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
+MODEL_NAME = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
 
 PROMPT = """
 You are the research writer for SA Tech, a Pakistan-focused Urdu technology
