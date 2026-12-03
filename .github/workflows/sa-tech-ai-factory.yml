@@ -1,0 +1,44 @@
+name: SA Tech AI Factory
+
+on:
+  workflow_dispatch:
+  schedule:
+    # 13:00 Pakistan time (UTC+5); scheduled runs may be delayed by GitHub.
+    - cron: "0 8 * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install FFmpeg and fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-dejavu-core
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: sa-tech-ai-factory/requirements.txt
+      - name: Install Python packages
+        working-directory: sa-tech-ai-factory
+        run: pip install -r requirements.txt
+      - name: Generate two videos
+        working-directory: sa-tech-ai-factory
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: gemini-2.5-flash
+        run: python factory.py
+      - name: Upload generated videos
+        uses: actions/upload-artifact@v4
+        with:
+          name: sa-tech-videos
+          path: sa-tech-ai-factory/output/
+          if-no-files-found: error
+          retention-days: 7
