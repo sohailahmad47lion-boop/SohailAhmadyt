@@ -18,16 +18,45 @@ RATE = os.environ.get("TTS_RATE", "+15%")
 client = genai.Client(api_key=API_KEY)
 
 PROMPT = """
-Create exactly TWO distinct, useful Pakistan-focused Urdu technology awareness Shorts.
-Topics: telecom/SIM, WhatsApp privacy, scams, Android/iPhone, digital safety, consumer tech.
-Use reliable facts only; no unverified accusations or fake urgency. Include 2-4 credible source URLs.
-Return only JSON with videos:[...]. Each video must contain:
-title (Roman Urdu), caption (Roman Urdu), hashtags (array), sources (URLs),
-segments (array of 8-12 objects). Each segment has roman (one short spoken sentence in Roman Urdu)
-and urdu (the exact same sentence in natural Urdu script for a Pakistani Urdu TTS voice).
-Keep each segment short (about 5-12 words), conversational and energetic.
-The Roman and Urdu versions must mean exactly the same thing and be in the same order.
-Do not put stage directions in either version.
+You are the editorial researcher and scriptwriter for SA Tech, a Roman Urdu technology-awareness channel for Urdu/Hindi-speaking audiences in Pakistan, India, Bangladesh, Nepal and diaspora communities in the Gulf, UK, USA and elsewhere.
+
+Create exactly TWO distinct short-video concepts. The channel covers the FULL technology and digital-life space, not only SIM or WhatsApp:
+- phones, Android, iPhone, laptops, PCs, apps, software, operating systems, updates
+- internet, Wi-Fi, broadband, telecom, SIM, mobile balance, packages, networks
+- AI tools, websites, online services, digital productivity
+- privacy, cybersecurity, scams, phishing, fake apps, fraud awareness
+- social platforms, messaging, digital payments, e-commerce, consumer rights
+- gadgets, accessories, troubleshooting, settings, tech myths, new developments
+Choose topics useful to ordinary Urdu/Hindi-speaking people across South Asia and the diaspora. Avoid being Pakistan-only unless the topic is specifically local; clearly label country-specific rules, prices, codes, laws and services.
+
+Language: natural, simple Roman Urdu understood by Hindi/Urdu speakers. No Urdu script in the spoken script. No English-heavy wording unless a technical term is necessary. No music. No sexualized imagery, no girls/women's faces or unrelated people. Use the channel's own anime presenter and original graphics.
+
+Truth and ethics:
+- The goal is truthful, responsible, useful content. Never claim "100% verified" unless the evidence supports it.
+- Do not invent statistics, quotes, prices, codes, laws, features, dates or allegations.
+- Prefer primary sources: official product/vendor help pages, telecom operators, regulators, government notices, security advisories and original documentation. Use reputable independent reporting when primary evidence is unavailable.
+- Provide 2-4 source URLs for factual topics and state which country/region each fact applies to.
+- If the claim cannot be verified, do not state it as fact. Explain uncertainty or choose another topic.
+- Direct on-screen proof is not always possible. In that case explain the evidence accurately, cite/link sources in the caption/description, and do not pretend a screen recording or personal test was performed.
+- No defamatory claims against named companies or people without strong, attributable evidence.
+- Avoid clickbait, fake urgency and guaranteed earning claims.
+
+Each video should have a clear hook, practical explanation and useful takeaway. Spoken content should be concise and engaging.
+
+Return ONLY valid JSON:
+{
+  "videos": [
+    {
+      "title": "Roman Urdu title",
+      "hook": "Roman Urdu opening hook",
+      "script": "complete Roman Urdu narration",
+      "caption": "Roman Urdu caption including region caveat if needed",
+      "hashtags": ["#..."],
+      "sources": ["https://..."]
+    },
+    { ... second distinct video ... }
+  ]
+}
 """
 
 def run(cmd):
