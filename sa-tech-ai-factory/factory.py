@@ -8,7 +8,7 @@ from pathlib import Path
 
 from gtts import gTTS
 from PIL import Image, ImageDraw, ImageFont
-import google.generativeai as genai
+from google import genai
 
 ROOT = Path(__file__).parent
 OUT = ROOT / "output"
@@ -18,7 +18,7 @@ API_KEY = os.environ.get("GEMINI_API_KEY")
 if not API_KEY:
     raise SystemExit("Missing GEMINI_API_KEY environment secret.")
 
-genai.configure(api_key=API_KEY)
+client = genai.Client(api_key=API_KEY)
 MODEL_NAME = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
 
 PROMPT = """
@@ -50,10 +50,10 @@ Return ONLY valid JSON:
 """
 
 def ask_gemini():
-    model = genai.GenerativeModel(MODEL_NAME)
-    response = model.generate_content(
-        PROMPT,
-        generation_config={"temperature": 0.45, "response_mime_type": "application/json"}
+    response = client.models.generate_content(
+        model=MODEL_NAME,
+        contents=PROMPT,
+        config={"temperature": 0.45, "response_mime_type": "application/json"}
     )
     raw = response.text.strip()
     raw = re.sub(r"^\s*```(?:json)?\s*|\s*```\s*$", "", raw)
