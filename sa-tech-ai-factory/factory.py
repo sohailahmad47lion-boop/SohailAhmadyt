@@ -167,8 +167,10 @@ def main():
     if len(videos)!=2: raise ValueError("Gemini must return exactly two videos.")
     (OUT/"daily_plan.json").write_text(json.dumps(videos,ensure_ascii=False,indent=2),encoding="utf-8")
     for i,item in enumerate(videos,1): make_video(item,i)
-    for folder in (ASSETS, OUT):
-        for p in folder.glob('*'):
-            if p.is_file(): p.unlink()
+    for p in ASSETS.glob('*'):
+        if p.is_file(): p.unlink()
+    for p in OUT.glob('*'):
+        if p.is_file() and p.suffix.lower() not in ('.mp4', '.json'):
+            p.unlink()
 
 if __name__=="__main__": main()
