@@ -1,173 +1,124 @@
-import json
-import os
-import re
-import subprocess
-import sys
-import textwrap
+import asyncio, json, os, re, subprocess, textwrap
 from pathlib import Path
-
-from gtts import gTTS
 from PIL import Image, ImageDraw, ImageFont
+import edge_tts
 from google import genai
 
 ROOT = Path(__file__).parent
 OUT = ROOT / "output"
+ASSETS = ROOT / "assets"
 OUT.mkdir(exist_ok=True)
 API_KEY = os.environ.get("GEMINI_API_KEY")
-
 if not API_KEY:
     raise SystemExit("Missing GEMINI_API_KEY environment secret.")
 
+MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
+VOICE = os.environ.get("TTS_VOICE", "ur-PK-AsadNeural")
+RATE = os.environ.get("TTS_RATE", "+15%")
 client = genai.Client(api_key=API_KEY)
-MODEL_NAME = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
 
 PROMPT = """
-You are the research writer for SA Tech, a Pakistan-focused Urdu technology
-awareness channel. Create exactly TWO distinct short-video concepts for today.
-Topics should be useful to Pakistani mobile users: telecom/SIM, WhatsApp,
-privacy, scams, Android/iPhone, digital safety, consumer tech.
-Write in natural Roman Urdu (Urdu in English letters), clear and energetic,
-not exaggerated. Each spoken script should be 85-115 words, suitable for
-roughly 40-55 seconds. No fake urgency, no guaranteed earning claims, no
-unverified allegations about a named company/person.
-For every factual claim, provide 2-4 credible source URLs (official help
-centres, regulators, vendor documentation, reputable reporting). If a claim
-cannot be sourced confidently, choose another topic.
-Return ONLY valid JSON:
-{
-  "videos": [
-    {
-      "title": "short Roman Urdu title",
-      "hook": "opening hook",
-      "script": "complete Roman Urdu voiceover",
-      "caption": "short post caption",
-      "hashtags": ["#..."],
-      "sources": ["https://..."]
-    },
-    { ... second distinct video ... }
-  ]
-}
+Create exactly TWO distinct, useful Pakistan-focused Urdu technology awareness Shorts.
+Topics: telecom/SIM, WhatsApp privacy, scams, Android/iPhone, digital safety, consumer tech.
+Use reliable facts only; no unverified accusations or fake urgency. Include 2-4 credible source URLs.
+Return only JSON with videos:[...]. Each video must contain:
+title (Roman Urdu), caption (Roman Urdu), hashtags (array), sources (URLs),
+segments (array of 8-12 objects). Each segment has roman (one short spoken sentence in Roman Urdu)
+and urdu (the exact same sentence in natural Urdu script for a Pakistani Urdu TTS voice).
+Keep each segment short (about 5-12 words), conversational and energetic.
+The Roman and Urdu versions must mean exactly the same thing and be in the same order.
+Do not put stage directions in either version.
 """
 
-def ask_gemini():
-    response = client.models.generate_content(
-        model=MODEL_NAME,
-        contents=PROMPT,
-        config={"temperature": 0.45, "response_mime_type": "application/json"}
-    )
-    raw = response.text.strip()
-    raw = re.sub(r"^\s*```(?:json)?\s*|\s*```\s*$", "", raw)
-    data = json.loads(raw)
-    videos = data.get("videos", [])
-    if len(videos) != 2:
-        raise ValueError("Gemini did not return exactly two videos.")
-    for item in videos:
-        for key in ("title", "script", "caption", "sources"):
-            if not item.get(key):
-                raise ValueError(f"Generated video missing {key}")
-        if len(item["script"].split()) < 55:
-            raise ValueError("Generated script is too short; refusing low-quality output.")
-    return videos
+def run(cmd):
+    subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
 
 def font(size, bold=False):
-    candidates = [
+    paths = [
         "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf" if bold else "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
         "/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf" if bold else "/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf",
     ]
-    for path in candidates:
-        if Path(path).exists():
-            return ImageFont.truetype(path, size)
+    for p in paths:
+        if Path(p).exists():
+            return ImageFont.truetype(p, size)
     return ImageFont.load_default()
 
-def make_video(item, index):
-    slug = re.sub(r"[^a-z0-9]+", "-", item["title"].lower()).strip("-")[:42] or f"video-{index}"
-    audio = OUT / f"{index}-{slug}.mp3"
-    image = OUT / f"{index}-{slug}.png"
-    srt = OUT / f"{index}-{slug}.srt"
-    mp4 = OUT / f"{index}-{slug}.mp4"
+def stamp(sec):
+    ms = int(sec * 1000)
+    h, r = divmod(ms, 3600000); m, r = divmod(r, 60000); s, ms = divmod(r, 1000)
+    return f"{h:02}:{m:02}:{s:02},{ms:03}"
 
-    # Urdu voice, using a free Google Translate TTS client (internet required).
-    gTTS(text=item["script"], lang="ur", slow=False).save(str(audio))
+async def make_audio(segments, audio_path, srt_path):
+    pieces, entries, cursor = [], [], 0.0
+    for i, seg in enumerate(segments, 1):
+        part = OUT / f"tts_part_{i}.mp3"
+        await edge_tts.Communicate(seg["urdu"], VOICE, rate=RATE).save(str(part))
+        probe = subprocess.check_output(["ffprobe","-v","error","-show_entries","format=duration","-of","default=nw=1:nk=1",str(part)], text=True)
+        duration = float(probe.strip())
+        pieces.append(part)
+        entries.append(f"{i}\n{stamp(cursor)} --> {stamp(cursor+duration)}\n{seg['roman']}\n")
+        cursor += duration
+    concat = OUT / "concat.txt"
+    concat.write_text("".join(f"file '{p.resolve()}'\n" for p in pieces), encoding="utf-8")
+    run(["ffmpeg","-y","-f","concat","-safe","0","-i",str(concat),"-c","copy",str(audio_path)])
+    srt_path.write_text("\n".join(entries), encoding="utf-8")
+    return cursor
 
-    W, H = 1080, 1920
-    canvas = Image.new("RGB", (W, H), (11, 19, 43))
-    draw = ImageDraw.Draw(canvas)
-    # Brand accent and simple editorial layout; no stock/copyright footage.
-    draw.rounded_rectangle((64, 110, 1016, 1810), radius=42, outline=(255, 212, 0), width=5)
-    draw.text((100, 150), "SA TECH", font=font(54, True), fill=(255, 212, 0))
-    draw.text((100, 245), "TECH KA REAL SACH", font=font(29, True), fill=(255, 255, 255))
-    draw.line((100, 330, 980, 330), fill=(255, 212, 0), width=4)
+def make_background(item, path):
+    W,H=1080,1920
+    im=Image.new("RGB",(W,H),(11,19,43)); d=ImageDraw.Draw(im)
+    d.rectangle((0,0,W,18),fill=(255,212,0))
+    d.text((76,85),"SA TECH",font=font(54,True),fill=(255,212,0))
+    d.text((78,155),"TECH KA REAL SACH",font=font(27,True),fill=(245,247,255))
+    d.line((76,215,1004,215),fill=(255,212,0),width=3)
+    lines=textwrap.wrap(item["title"],width=25)
+    y=285
+    for line in lines[:3]:
+        d.text((76,y),line,font=font(58,True),fill=(255,255,255),stroke_width=1)
+        y+=76
+    d.rounded_rectangle((54,1570,1026,1825),radius=34,fill=(20,33,67),outline=(255,212,0),width=3)
+    d.text((82,1750),"@sohailahmadyt",font=font(30,True),fill=(255,212,0))
+    im.save(path)
 
-    title_lines = textwrap.wrap(item["title"], width=23)
-    y = 460
-    for line in title_lines[:4]:
-        draw.text((100, y), line, font=font(70, True), fill=(255, 255, 255), stroke_width=1)
-        y += 100
+def make_video(item,index):
+    slug=re.sub(r"[^a-z0-9]+","-",item["title"].lower()).strip("-")[:40] or f"video-{index}"
+    audio=OUT/f"{index}-{slug}.mp3"; srt=OUT/f"{index}-{slug}.srt"
+    bg=OUT/f"{index}-{slug}-bg.png"; mp4=OUT/f"{index}-{slug}.mp4"
+    segments=item.get("segments",[])
+    if not 8 <= len(segments) <= 12: raise ValueError("Expected 8-12 aligned Roman Urdu/Urdu subtitle segments.")
+    for seg in segments:
+        if not seg.get("roman") or not seg.get("urdu"): raise ValueError("A segment is missing Roman Urdu or Urdu script.")
+    duration=asyncio.run(make_audio(segments,audio,srt))
+    make_background(item,bg)
 
-    draw.rounded_rectangle((100, 950, 980, 1320), radius=30, fill=(20, 33, 67))
-    hook_lines = textwrap.wrap(item.get("hook", ""), width=28)
-    hy = 1020
-    for line in hook_lines[:4]:
-        draw.text((145, hy), line, font=font(43, True), fill=(255, 212, 0))
-        hy += 65
-
-    draw.text((100, 1650), "Pakistan Urdu Tech Awareness", font=font(30), fill=(220, 225, 238))
-    draw.text((100, 1710), "Follow: @sohailahmadyt", font=font(30, True), fill=(255, 255, 255))
-    canvas.save(image)
-
-    # Sentence-level subtitle timing estimated from word count and audio duration.
-    probe = subprocess.check_output([
-        "ffprobe", "-v", "error", "-show_entries", "format=duration",
-        "-of", "default=noprint_wrappers=1:nokey=1", str(audio)
-    ], text=True).strip()
-    duration = float(probe)
-    sentences = [s.strip() for s in re.split(r"(?<=[.!?۔])\s+", item["script"]) if s.strip()]
-    if not sentences:
-        sentences = [item["script"]]
-    weights = [max(1, len(s.split())) for s in sentences]
-    total = sum(weights)
-    cursor = 0.0
-    def stamp(seconds):
-        ms = int(seconds * 1000)
-        h, rem = divmod(ms, 3600000)
-        m, rem = divmod(rem, 60000)
-        sec, milli = divmod(rem, 1000)
-        return f"{h:02}:{m:02}:{sec:02},{milli:03}"
-    entries = []
-    for n, (sentence, weight) in enumerate(zip(sentences, weights), 1):
-        start = cursor
-        cursor += duration * weight / total
-        entries.append(f"{n}\n{stamp(start)} --> {stamp(cursor)}\n{sentence}\n")
-    srt.write_text("\n".join(entries), encoding="utf-8")
-
-    subprocess.run([
-        "ffmpeg", "-y", "-loop", "1", "-i", str(image), "-i", str(audio),
-        "-vf", f"subtitles={srt}:force_style='FontName=DejaVu Sans,FontSize=20,PrimaryColour=&H00FFFFFF,OutlineColour=&H00000000,BorderStyle=1,Outline=2,Shadow=1,Alignment=2,MarginV=210'",
-        "-c:v", "libx264", "-tune", "stillimage", "-c:a", "aac",
-        "-b:a", "128k", "-pix_fmt", "yuv420p", "-shortest",
-        "-movflags", "+faststart", str(mp4)
-    ], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
-
-    metadata = {
-        "title": item["title"],
-        "caption": item["caption"],
-        "hashtags": item.get("hashtags", []),
-        "sources": item["sources"],
-        "review_required": True,
-        "video_file": mp4.name
-    }
-    (OUT / f"{index}-{slug}.json").write_text(
-        json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8"
-    )
+    # Use the supplied desk presenter when uploaded. Crop the lower/right edge to exclude
+    # the Runway mark while keeping the character in frame, then chroma-key green.
+    desk=ASSETS/"desk.mp4"
+    if desk.exists():
+        vf=("crop=iw-110:ih-65:0:0,chromakey=0x00D000:0.18:0.08,"
+            "scale=980:552:force_original_aspect_ratio=decrease")
+        fc=f"[1:v]{vf}[fg];[0:v][fg]overlay=(W-w)/2:570:shortest=1,subtitles={srt}:force_style='FontName=DejaVu Sans,FontSize=18,PrimaryColour=&H00FFFFFF,OutlineColour=&H00100B21,BorderStyle=1,Outline=3,Shadow=1,Alignment=2,MarginL=90,MarginR=90,MarginV=300'[v]"
+        cmd=["ffmpeg","-y","-loop","1","-i",str(bg),"-stream_loop","-1","-i",str(desk),"-i",str(audio),
+             "-filter_complex",fc,"-map","[v]","-map","2:a","-t",str(duration),"-c:v","libx264","-preset","veryfast",
+             "-c:a","aac","-b:a","128k","-pix_fmt","yuv420p","-movflags","+faststart",str(mp4)]
+    else:
+        vf=f"subtitles={srt}:force_style='FontName=DejaVu Sans,FontSize=18,PrimaryColour=&H00FFFFFF,OutlineColour=&H00100B21,BorderStyle=1,Outline=3,Shadow=1,Alignment=2,MarginL=90,MarginR=90,MarginV=300'"
+        cmd=["ffmpeg","-y","-loop","1","-i",str(bg),"-i",str(audio),"-vf",vf,"-t",str(duration),
+             "-c:v","libx264","-preset","veryfast","-c:a","aac","-b:a","128k","-pix_fmt","yuv420p","-shortest","-movflags","+faststart",str(mp4)]
+    run(cmd)
+    meta={"title":item["title"],"caption":item["caption"],"hashtags":item.get("hashtags",[]),
+          "sources":item["sources"],"review_required":True,"video_file":mp4.name,
+          "voice":VOICE,"rate":RATE,"presenter_clip_used":desk.exists()}
+    (OUT/f"{index}-{slug}.json").write_text(json.dumps(meta,ensure_ascii=False,indent=2),encoding="utf-8")
     print(f"Created {mp4}")
 
 def main():
-    videos = ask_gemini()
-    (OUT / "daily_plan.json").write_text(
-        json.dumps(videos, ensure_ascii=False, indent=2), encoding="utf-8"
-    )
-    for index, item in enumerate(videos, 1):
-        make_video(item, index)
+    response=client.models.generate_content(model=MODEL,contents=PROMPT,
+        config={"temperature":0.35,"response_mime_type":"application/json"})
+    data=json.loads(response.text)
+    videos=data.get("videos",[])
+    if len(videos)!=2: raise ValueError("Gemini must return exactly two videos.")
+    (OUT/"daily_plan.json").write_text(json.dumps(videos,ensure_ascii=False,indent=2),encoding="utf-8")
+    for i,item in enumerate(videos,1): make_video(item,i)
 
-if __name__ == "__main__":
-    main()
+if __name__=="__main__": main()
