@@ -134,7 +134,7 @@ async def make_audio(segments, audio_path, ass_path):
         duration=float(MP3(str(part)).info.length)
         pieces.append(part)
         timings.append((cursor,cursor+duration))
-        # Reveal only short 2-3 word groups, instead of showing the whole sentence at once.
+        # Reveal concise 4-6 word subtitle groups where sentence length allows.
         words=seg["roman"].split()
         # Aim for 4-6 words per caption card; distribute words evenly.
         group_count=max(1,(len(words)+5)//6)
@@ -281,7 +281,7 @@ def make_video(item,index):
     if not 8 <= len(segments) <= 10: raise ValueError("Expected 8-10 aligned Roman Urdu/Urdu subtitle segments.")
     for seg in segments:
         if not seg.get("roman") or not seg.get("urdu"): raise ValueError("A segment is missing Roman Urdu or Urdu script.")
-    duration,timings=asyncio.run(make_audio(segments,audio,srt))
+    duration,_=asyncio.run(make_audio(segments,audio,srt))
     make_background(item,bg)
 
     # Use the supplied desk presenter when uploaded. Crop the lower/right edge to exclude
@@ -296,7 +296,6 @@ def make_video(item,index):
              "-filter_complex",fc,"-map","[v]","-map","2:a","-t",str(duration),
              "-c:v","libx264","-preset","veryfast","-c:a","aac","-b:a","128k","-pix_fmt","yuv420p","-movflags","+faststart",str(mp4)]
     else:
-        vf=f"subtitles={srt}:force_style='FontName=DejaVu Sans,FontSize=30,Bold=1,PrimaryColour=&H00FFFFFF,OutlineColour=&H00100B21,BorderStyle=1,Outline=2,Shadow=3,Alignment=2,MarginL=90,MarginR=90,MarginV=130'"
         fc=f"subtitles={srt}:force_style='FontName=DejaVu Sans,FontSize=30,PrimaryColour=&H00FFFFFF,OutlineColour=&H00100B21,BorderStyle=1,Outline=3,Shadow=1,Alignment=2,MarginL=90,MarginR=90,MarginV=130'[v]"
         cmd=["ffmpeg","-y","-loop","1","-i",str(bg),"-i",str(audio),
              "-filter_complex",fc,"-map","[v]","-map","1:a","-t",str(duration),"-c:v","libx264","-preset","veryfast",
