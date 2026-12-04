@@ -140,18 +140,87 @@ async def make_audio(segments, audio_path, srt_path):
 def make_background(item, path):
     W,H=1080,1920
     im=Image.new("RGB",(W,H),(11,19,43)); d=ImageDraw.Draw(im)
-    d.rectangle((0,0,W,18),fill=(255,212,0))
-    d.text((76,85),"SA TECH",font=font(54,True),fill=(255,212,0))
-    d.text((78,155),"TECH KA REAL SACH",font=font(27,True),fill=(245,247,255))
-    d.line((76,215,1004,215),fill=(255,212,0),width=3)
+    yellow=(255,212,0); white=(255,255,255); muted=(175,190,220)
+    d.rectangle((0,0,W,18),fill=yellow)
+    d.text((76,85),"SA TECH",font=font(54,True),fill=yellow)
+    d.text((78,155),"TECH KA REAL SACH",font=font(27,True),fill=white)
+    d.line((76,215,1004,215),fill=yellow,width=3)
     lines=textwrap.wrap(item["title"],width=25)
     y=285
     for line in lines[:3]:
-        d.text((76,y),line,font=font(58,True),fill=(255,255,255),stroke_width=1)
+        d.text((76,y),line,font=font(58,True),fill=white,stroke_width=1)
         y+=76
-    # Keep only subtle creator branding; no permanent slogan panel.
-    d.rounded_rectangle((76,1740,1004,1840),radius=24,fill=(11,19,43),outline=(255,212,0),width=2)
-    d.text((112,1772),"@sohailahmadyt",font=font(32,True),fill=(255,212,0))
+
+    # Topic-specific visual card sits BELOW the presenter, not behind the subtitles.
+    title=(item.get("title","")+" "+" ".join(x.get("roman","") for x in item.get("segments",[]))).lower()
+    topics=[
+        (["wifi","wi-fi","internet","network","router","broadband"],"CONNECTIVITY","WIFI",["Signal check","Router settings","Secure connection"]),
+        (["password","privacy","security","hack","phishing","scam","fraud","otp"],"DIGITAL SAFETY","SHIELD",["Protect account","Check permissions","Avoid suspicious links"]),
+        (["battery","charging","charger","power"],"PHONE CARE","BATTERY",["Battery health","Charging habits","Power settings"]),
+        (["sim","balance","package","telecom","jazz","zong","ufone","telenor"],"MOBILE NETWORK","SIM",["SIM settings","Service check","Account control"]),
+        (["iphone","android","mobile","phone","smartphone"],"SMARTPHONE GUIDE","PHONE",["Settings","Useful features","Quick checks"]),
+        (["ai","artificial intelligence","chatgpt"],"AI TOOLKIT","AI",["Prompt","Useful output","Verify results"]),
+        (["laptop","pc","computer","windows"],"COMPUTER TIPS","LAPTOP",["System settings","Performance","Updates"]),
+        (["whatsapp","instagram","tiktok","youtube","facebook"],"APP GUIDE","APP",["App settings","Privacy controls","Smart usage"]),
+    ]
+    chosen=next((t for t in topics if any(k in title for k in t[0])),None)
+    if chosen:
+        heading,kind,labels=chosen[1],chosen[2],chosen[3]
+    else:
+        heading,kind,labels="TECH EXPLAINED","TECH",["Understand the issue","Check the facts","Take action"]
+
+    # Graphic panel is deliberately positioned below the anime presenter.
+    d.rounded_rectangle((76,1190,1004,1580),radius=34,fill=(18,31,65),outline=yellow,width=4)
+    d.text((120,1230),heading,font=font(30,True),fill=yellow)
+    cx,cy=270,1400
+    if kind=="PHONE":
+        d.rounded_rectangle((cx-70,cy-125,cx+70,cy+125),radius=25,outline=white,width=9)
+        d.rounded_rectangle((cx-48,cy-85,cx+48,cy+75),radius=8,outline=yellow,width=4)
+        d.ellipse((cx-8,cy+91,cx+8,cy+107),fill=yellow)
+    elif kind=="WIFI":
+        d.arc((cx-115,cy-105,cx+115,cy+125),205,335,fill=yellow,width=12)
+        d.arc((cx-78,cy-60,cx+78,cy+95),205,335,fill=white,width=10)
+        d.arc((cx-40,cy-20,cx+40,cy+65),205,335,fill=yellow,width=9)
+        d.ellipse((cx-13,cy+43,cx+13,cy+69),fill=yellow)
+    elif kind=="SHIELD":
+        pts=[(cx,cy-130),(cx+105,cy-80),(cx+85,cy+55),(cx,cy+130),(cx-85,cy+55),(cx-105,cy-80)]
+        d.polygon(pts,outline=yellow,fill=(28,49,90))
+        d.line((cx-48,cy,cx-10,cy+42,cx+58,cy-42),fill=white,width=13)
+    elif kind=="BATTERY":
+        d.rounded_rectangle((cx-115,cy-65,cx+105,cy+65),radius=18,outline=white,width=9)
+        d.rectangle((cx+105,cy-25,cx+125,cy+25),fill=white)
+        d.rounded_rectangle((cx-92,cy-42,cx+18,cy+42),radius=8,fill=yellow)
+    elif kind=="SIM":
+        pts=[(cx-75,cy-115),(cx+35,cy-115),(cx+85,cy-65),(cx+85,cy+115),(cx-75,cy+115)]
+        d.polygon(pts,outline=yellow,fill=(28,49,90))
+        d.rectangle((cx-35,cy-45,cx+42,cy+55),outline=white,width=7)
+        d.line((cx-12,cy-45,cx-12,cy+55),fill=white,width=5)
+        d.line((cx+18,cy-45,cx+18,cy+55),fill=white,width=5)
+    elif kind=="LAPTOP":
+        d.rounded_rectangle((cx-105,cy-105,cx+105,cy+65),radius=12,outline=white,width=9)
+        d.polygon([(cx-135,cy+80),(cx+135,cy+80),(cx+105,cy+105),(cx-105,cy+105)],fill=yellow)
+        d.line((cx-55,cy-35,cx+55,cy-35),fill=yellow,width=8)
+    elif kind=="APP":
+        for ox,oy in [(-45,-45),(45,-45),(-45,45),(45,45)]:
+            d.rounded_rectangle((cx+ox-35,cy+oy-35,cx+ox+35,cy+oy+35),radius=15,fill=yellow)
+    elif kind=="AI":
+        d.ellipse((cx-100,cy-100,cx+100,cy+100),outline=yellow,width=10)
+        d.text((cx-48,cy-45),"AI",font=font(78,True),fill=white)
+        for ox,oy in [(-130,0),(130,0),(0,-130),(0,130)]:
+            d.line((cx+ox//2,cy+oy//2,cx+ox,cy+oy),fill=muted,width=6)
+            d.ellipse((cx+ox-10,cy+oy-10,cx+ox+10,cy+oy+10),fill=yellow)
+    else:
+        d.ellipse((cx-100,cy-100,cx+100,cy+100),outline=yellow,width=10)
+        d.text((cx-55,cy-45),"TECH",font=font(34,True),fill=white)
+
+    for j,label in enumerate(labels):
+        yy=1320+j*78
+        d.rounded_rectangle((470,yy,940,yy+58),radius=16,fill=(28,49,90))
+        d.ellipse((492,yy+19,512,yy+39),fill=yellow)
+        d.text((532,yy+11),label,font=font(25,True),fill=white)
+
+    # Small creator handle only; subtitle lane remains clear above it.
+    d.text((76,1850),"@sohailahmadyt",font=font(27,True),fill=yellow)
     im.save(path)
 
 def make_video(item,index):
@@ -171,12 +240,12 @@ def make_video(item,index):
     if desk.exists():
         vf=("crop=iw-110:ih-65:0:0,chromakey=0x00D000:0.18:0.08,"
             "scale=980:552:force_original_aspect_ratio=decrease")
-        fc=f"[1:v]{vf}[fg];[0:v][fg]overlay=(W-w)/2:570:shortest=1,subtitles={srt}:force_style='FontName=DejaVu Sans,FontSize=36,PrimaryColour=&H00FFFFFF,OutlineColour=&H00100B21,BorderStyle=1,Outline=3,Shadow=1,Alignment=2,MarginL=90,MarginR=90,MarginV=500'[v]"
+        fc=f"[1:v]{vf}[fg];[0:v][fg]overlay=(W-w)/2:570:shortest=1,subtitles={srt}:force_style='FontName=DejaVu Sans,FontSize=32,PrimaryColour=&H00FFFFFF,OutlineColour=&H00100B21,BorderStyle=1,Outline=3,Shadow=1,Alignment=2,MarginL=90,MarginR=90,MarginV=210'[v]"
         cmd=["ffmpeg","-y","-loop","1","-i",str(bg),"-stream_loop","-1","-i",str(desk),"-i",str(audio),
              "-filter_complex",fc,"-map","[v]","-map","2:a","-t",str(duration),"-c:v","libx264","-preset","veryfast",
              "-c:a","aac","-b:a","128k","-pix_fmt","yuv420p","-movflags","+faststart",str(mp4)]
     else:
-        vf=f"subtitles={srt}:force_style='FontName=DejaVu Sans,FontSize=36,PrimaryColour=&H00FFFFFF,OutlineColour=&H00100B21,BorderStyle=1,Outline=3,Shadow=1,Alignment=2,MarginL=90,MarginR=90,MarginV=500'"
+        vf=f"subtitles={srt}:force_style='FontName=DejaVu Sans,FontSize=32,PrimaryColour=&H00FFFFFF,OutlineColour=&H00100B21,BorderStyle=1,Outline=3,Shadow=1,Alignment=2,MarginL=90,MarginR=90,MarginV=210'"
         cmd=["ffmpeg","-y","-loop","1","-i",str(bg),"-i",str(audio),"-vf",vf,"-t",str(duration),
              "-c:v","libx264","-preset","veryfast","-c:a","aac","-b:a","128k","-pix_fmt","yuv420p","-shortest","-movflags","+faststart",str(mp4)]
     run(cmd)
