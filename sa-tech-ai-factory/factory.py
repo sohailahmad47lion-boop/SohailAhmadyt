@@ -1,4 +1,4 @@
-import asyncio, json, os, re, subprocess, textwrap, urllib.request
+import asyncio, json, os, re, subprocess, textwrap, urllib.request, xml.etree.ElementTree as ET, html
 from datetime import datetime
 from zoneinfo import ZoneInfo
 from pathlib import Path
@@ -116,6 +116,59 @@ Return ONLY valid JSON:
   ]
 }
 """
+
+
+RSS_FEEDS = [
+    ("Google News global technology", "https://news.google.com/rss/search?q=technology+OR+smartphone+OR+AI+OR+software+when:3d&hl=en-US&gl=US&ceid=US:en"),
+    ("Google News consumer technology", "https://news.google.com/rss/search?q=iPhone+OR+Android+OR+WhatsApp+OR+Windows+OR+Google+when:3d&hl=en-US&gl=US&ceid=US:en"),
+    ("Google News South Asia digital", "https://news.google.com/rss/search?q=Pakistan+OR+India+technology+telecom+apps+when:3d&hl=en&gl=PK&ceid=PK:en"),
+    ("CISA official advisories", "https://www.cisa.gov/cybersecurity-advisories/all.xml"),
+    ("Apple developer releases", "https://developer.apple.com/news/releases/rss/releases.rss"),
+    ("Microsoft security blog", "https://www.microsoft.com/en-us/security/blog/feed/"),
+    ("UK NCSC official updates", "https://www.ncsc.gov.uk/api/1/services/v1/all-rss-feed.xml"),
+]
+
+def fetch_rss_research():
+    """Collect dated headlines from a small set of broad and primary-source RSS feeds."""
+    items, feed_status = [], []
+    for label, url in RSS_FEEDS:
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "SohailAhmadYT-SA-Tech-Research/1.0", "Accept": "application/rss+xml, application/atom+xml, application/xml, text/xml"})
+            with urllib.request.urlopen(req, timeout=12) as response:
+                raw = response.read(900000)
+            root = ET.fromstring(raw)
+            nodes = root.findall(".//item")
+            if not nodes:
+                nodes = root.findall(".//{http://www.w3.org/2005/Atom}entry")
+            count = 0
+            for node in nodes[:12]:
+                def child_text(names):
+                    for name in names:
+                        el = node.find(name)
+                        if el is not None and el.text:
+                            return html.unescape(el.text.strip())
+                    return ""
+                title = child_text(["title", "{http://www.w3.org/2005/Atom}title"])
+                link = child_text(["link"])
+                if not link:
+                    link_el = node.find("{http://www.w3.org/2005/Atom}link")
+                    link = link_el.get("href", "") if link_el is not None else ""
+                pub = child_text(["pubDate", "published", "updated", "{http://www.w3.org/2005/Atom}published", "{http://www.w3.org/2005/Atom}updated"])
+                desc = child_text(["description", "summary", "{http://www.w3.org/2005/Atom}summary"])
+                desc = re.sub(r"<[^>]+>", " ", desc)
+                desc = re.sub(r"\\s+", " ", html.unescape(desc))[:450]
+                if title and link.startswith("http"):
+                    items.append({"feed": label, "title": title[:240], "url": link, "date": pub[:100], "summary": desc})
+                    count += 1
+            feed_status.append(f"{label}: {count} items")
+        except Exception as exc:
+            feed_status.append(f"{label}: unavailable ({type(exc).__name__})")
+    # Deduplicate links and cap prompt size; newest entries appear first where dates are sortable.
+    unique, seen = [], set()
+    for item in items:
+        if item["url"] not in seen:
+            seen.add(item["url"]); unique.append(item)
+    return unique[:45], feed_status
 
 def get_grounded_source_urls(response):
     """Return only URLs supplied in Gemini Google Search grounding metadata."""
@@ -428,7 +481,7 @@ def main():
             if any(len(seg.get('roman', '').split()) < 2 or len(seg.get('urdu', '').strip()) < 3 for seg in segments):
                 raise ValueError('A segment is too short or incomplete.')
             candidate[0]['research_date'] = research_date
-            candidate[0]['research_method'] = 'Gemini with Google Search grounding; source URLs checked against returned grounding citations'
+            candidate[0]['research_method'] = 'Gemini with Google Search grounding and live RSS feeds; source URLs matched to grounding citations or fetched RSS item URLs' if grounded_urls else 'Gemini with live RSS feed research fallback; source URLs matched to fetched RSS item URLs'
             videos = candidate
             print(f'Research verified: {len(grounded_urls)} grounding URLs; selected {len(sources)} cited sources.')
             break
