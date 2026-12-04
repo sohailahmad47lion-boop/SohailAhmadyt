@@ -376,7 +376,7 @@ def main():
         if videos:
             break
     if not videos:
-        raise SystemExit("Gemini did not return a valid 8-10 segment video after 3 attempts.")
+        raise SystemExit("Gemini did not return a valid 8-10 segment video after all configured model fallbacks.")
     (OUT/"daily_plan.json").write_text(json.dumps(videos,ensure_ascii=False,indent=2),encoding="utf-8")
     for i,item in enumerate(videos,1): make_video(item,i)
     for p in ASSETS.glob('*'):
