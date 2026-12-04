@@ -1,5 +1,6 @@
 import asyncio, json, os, re, subprocess, textwrap, urllib.request, xml.etree.ElementTree as ET, html
-from datetime import datetime
+from datetime import datetime, timezone, timedelta
+from email.utils import parsedate_to_datetime
 from zoneinfo import ZoneInfo
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
@@ -157,8 +158,27 @@ def fetch_rss_research():
                 desc = child_text(["description", "summary", "{http://www.w3.org/2005/Atom}summary"])
                 desc = re.sub(r"<[^>]+>", " ", desc)
                 desc = re.sub(r"\\s+", " ", html.unescape(desc))[:450]
-                if title and link.startswith("http"):
-                    items.append({"feed": label, "title": title[:240], "url": link, "date": pub[:100], "summary": desc})
+                # Only keep dated, recent leads; headlines are not proof.
+                published = None
+                if pub:
+                    try:
+                        published = parsedate_to_datetime(pub)
+                    except Exception:
+                        try:
+                            published = datetime.fromisoformat(pub.replace("Z", "+00:00"))
+                        except Exception:
+                            published = None
+                if published and published.tzinfo is None:
+                    published = published.replace(tzinfo=timezone.utc)
+                now_utc = datetime.now(timezone.utc)
+                if title and link.startswith("http") and published and now_utc - timedelta(days=7) <= published <= now_utc + timedelta(hours=12):
+                    items.append({
+                        "feed": label,
+                        "title": title[:240],
+                        "url": link,
+                        "date": published.astimezone(timezone.utc).isoformat(),
+                        "summary": desc
+                    })
                     count += 1
             feed_status.append(f"{label}: {count} items")
         except Exception as exc:
