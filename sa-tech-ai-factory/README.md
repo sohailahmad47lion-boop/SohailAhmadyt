@@ -2,39 +2,28 @@
 
 Free-first starter for generating two Roman Urdu technology-awareness short videos per run.
 
-## Current verified implementation
-- Gemini API generates two structured video scripts and proposed source URLs.
-- Microsoft Edge online TTS endpoint via `edge-tts` generates Urdu voice.
+## Current implementation
+- Gemini API generates two structured short-video scripts and proposed source URLs.
+- Microsoft Edge online TTS via `edge-tts` generates Urdu voice.
 - Pillow + FFmpeg render vertical videos with Roman Urdu subtitles.
-- GitHub Actions runs daily and provides MP4 + JSON metadata as downloadable artifacts.
-- Artifact retention is set to **1 day**; only MP4 and JSON deliverables are uploaded. Temporary voice parts, subtitle files, background images and render intermediates are not uploaded.
+- GitHub Actions runs daily and uploads MP4 + JSON metadata as artifacts.
+- Artifacts are retained for 1 day; intermediate voice, subtitle, image and render files are not uploaded.
+- The anime presenter is fetched at runtime from the separate private repository `sohailahmad47lion-boop/SA-Tech-Private-Assets`.
 
-## Important limitations — read honestly
-- This project currently **generates videos only**. It does NOT publish to Facebook, Instagram, YouTube or TikTok.
-- The AI-generated source URLs are leads, not proof. The current code does not independently open and fact-check those sources. Therefore public auto-publishing must remain OFF until source verification and risk checks are implemented.
-- The current workflow does not download the anime presenter from private storage. The `assets/` folder is empty; without a presenter clip, the renderer uses a designed static background.
-- The existing GitHub repository is **public**. Never upload private anime videos, personal footage, API keys, OAuth tokens or passwords here.
-- `edge-tts` relies on an online service and is not a guaranteed unlimited or permanent free TTS contract.
+## Required GitHub setup
+1. In GitHub, create a **fine-grained personal access token** with access limited to `SA-Tech-Private-Assets` and **Contents: Read-only** permission. No write or admin permission is needed.
+2. In the public project repository `SohailAhmadyt`, open Settings → Secrets and variables → Actions → New repository secret.
+3. Name it `PRIVATE_ASSETS_TOKEN` and paste the token value there. Never paste it into code, issues, or chat.
+4. Ensure `GEMINI_API_KEY` is also saved as an Actions secret.
+5. Run Actions → SA Tech AI Factory → Run workflow.
+
+## Important limitations
+- This project currently generates videos only. It does NOT publish to Facebook, Instagram, YouTube or TikTok.
+- AI-proposed source URLs are leads, not proof. The current code does not independently open and fact-check sources. Public auto-publishing must remain OFF until source verification and risk checks exist.
+- The workflow currently selects one named 24fps presenter clip from the private repository. The other three clips remain stored privately and are not used yet.
+- `edge-tts` relies on an online service; it is not a guaranteed unlimited or permanent free TTS contract.
 - GitHub Actions quotas, Gemini free limits, service availability and scheduled-run timing can change. Rs. 0 cannot be guaranteed indefinitely.
-
-## Setup
-1. Add `GEMINI_API_KEY` under GitHub repository Settings → Secrets and variables → Actions.
-2. Run Actions → SA Tech AI Factory → Run workflow.
-3. Download the generated MP4 artifact within one day.
+- The private presenter is downloaded to the temporary GitHub runner and removed after rendering. Generated MP4/JSON artifacts are retained for one day; intermediate files are cleaned.
 
 ## Schedule
 Daily at 08:00 UTC (13:00 Pakistan time). GitHub may delay scheduled runs.
-
-## Next required stages
-1. Store anime presenter clips privately (for example, a private Cloudflare R2 bucket) and fetch them at runtime.
-2. Add independent source verification and a strict low-risk publishing gate.
-3. Integrate official YouTube and Meta publishing APIs after account authorization.
-4. TikTok remains manual unless approved Content Posting API access is available.
-
-
-## Private anime presenter storage
-1. Create a Cloudflare R2 Standard bucket and keep it private.
-2. Upload the anime presenter clip as `presenter/desk.mp4`.
-3. Create an R2 API token limited to Object Read for this bucket.
-4. Add GitHub Actions secrets: `R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`.
-5. Never upload the clip or credentials to this public repository. The workflow downloads it into temporary runner storage and removes it after rendering.
