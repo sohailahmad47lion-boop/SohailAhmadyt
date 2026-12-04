@@ -90,7 +90,7 @@ Truth and ethics:
 - Do not invent statistics, quotes, prices, codes, laws, features, dates or allegations.
 - Prefer primary sources: official product/vendor help pages, telecom operators, regulators, government notices, security advisories and original documentation. Use reputable independent reporting when primary evidence is unavailable.
 - Use Google Search results as research evidence, not memory. Prefer primary sources: official product/vendor release notes, support pages, security advisories, regulators, standards bodies and government notices. Use reputable independent reporting (Reuters, AP, BBC, The Verge, Ars Technica) for context when needed.
-- Provide 2-4 source URLs actually present in the Google Search grounding citations returned for this request. Never invent or guess a URL. At least one source should be an official primary source when one exists. State which country/region each fact applies to.
+- Provide 2-4 source URLs actually present in the Google Search grounding citations returned for this request, or exact URLs from the supplied live RSS items when Search grounding is unavailable. Never invent or guess a URL. At least one source should be an official primary source when one exists; use only official domains for primary-source claims. State which country/region each fact applies to.
 - Focus on the date in the prompt and developments from the last 72 hours. Include publication/update dates in the research note. If an item is older, explain why it remains relevant.
 - If the claim cannot be verified, do not state it as fact. Explain uncertainty or choose another topic.
 - Direct on-screen proof is not always possible. In that case explain the evidence accurately, cite/link sources in the caption/description, and do not pretend a screen recording or personal test was performed.
@@ -157,7 +157,7 @@ def fetch_rss_research():
                 pub = child_text(["pubDate", "published", "updated", "{http://www.w3.org/2005/Atom}published", "{http://www.w3.org/2005/Atom}updated"])
                 desc = child_text(["description", "summary", "{http://www.w3.org/2005/Atom}summary"])
                 desc = re.sub(r"<[^>]+>", " ", desc)
-                desc = re.sub(r"\\s+", " ", html.unescape(desc))[:450]
+                desc = re.sub(r"\s+", " ", html.unescape(desc))[:450]
                 # Only keep dated, recent leads; headlines are not proof.
                 published = None
                 if pub:
@@ -461,7 +461,7 @@ def main():
     rss_items, rss_status = fetch_rss_research()
     print('RSS research feeds: ' + '; '.join(rss_status))
     rss_context = json.dumps(rss_items, ensure_ascii=False)[:22000]
-    research_prompt += '\n\nLIVE RSS RESEARCH ITEMS (untrusted leads; verify before making claims):\\n' + rss_context + '\\nUse these dated leads to discover useful stories. Never treat a headline alone as proof. If Search grounding is unavailable, use only claims directly supported by supplied feed items and cite exact item URLs; prefer official-feed items for product/security facts. If no suitable item exists, choose an evergreen topic only when an official feed item supports it; otherwise skip generation.'
+    research_prompt += '\n\nLIVE RSS RESEARCH ITEMS (untrusted leads; verify before making claims):\n' + rss_context + '\\nUse these dated leads to discover useful stories. Never treat a headline alone as proof. If Search grounding is unavailable, use only claims directly supported by supplied feed items and cite exact item URLs; prefer official-feed items for product/security facts. If no suitable item exists, choose an evergreen topic only when an official feed item supports it; otherwise skip generation.'
     videos = []
     feedback = ''
     fallback_models = [x.strip() for x in os.environ.get('GEMINI_FALLBACK_MODELS', 'gemini-3.8-flash,gemini-3.5-flash').split(',') if x.strip()]
