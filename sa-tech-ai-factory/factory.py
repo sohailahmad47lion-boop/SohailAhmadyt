@@ -178,10 +178,24 @@ def make_background(item, path):
         d.rounded_rectangle((cx-48,cy-85,cx+48,cy+75),radius=8,outline=yellow,width=4)
         d.ellipse((cx-8,cy+91,cx+8,cy+107),fill=yellow)
     elif kind=="WIFI":
-        d.arc((cx-115,cy-105,cx+115,cy+125),205,335,fill=yellow,width=12)
-        d.arc((cx-78,cy-60,cx+78,cy+95),205,335,fill=white,width=10)
-        d.arc((cx-40,cy-20,cx+40,cy+65),205,335,fill=yellow,width=9)
-        d.ellipse((cx-13,cy+43,cx+13,cy+69),fill=yellow)
+        # A clear network illustration: router connected to a phone and laptop.
+        d.line((cx-5,cy-5,cx-92,cy-92),fill=yellow,width=8)
+        d.line((cx+5,cy-5,cx+105,cy-92),fill=yellow,width=8)
+        d.rounded_rectangle((cx-92,cy-8,cx+92,cy+78),radius=20,fill=(28,49,90),outline=yellow,width=7)
+        d.line((cx-55,cy-8,cx-82,cy-100),fill=white,width=8)
+        d.line((cx+55,cy-8,cx+82,cy-100),fill=white,width=8)
+        for px in (cx-48,cx-12,cx+24,cx+60):
+            d.ellipse((px,cy+25,px+13,cy+38),fill=yellow)
+        # Phone node
+        d.rounded_rectangle((cx-145,cy-155,cx-75,cy-48),radius=12,fill=(18,31,65),outline=white,width=6)
+        d.line((cx-130,cy-130,cx-90,cy-130),fill=yellow,width=5)
+        d.ellipse((cx-115,cy-67,cx-105,cy-57),fill=yellow)
+        # Laptop node
+        d.rounded_rectangle((cx+75,cy-150,cx+155,cy-85),radius=8,fill=(18,31,65),outline=white,width=6)
+        d.line((cx+62,cy-78,cx+168,cy-78),fill=yellow,width=7)
+        # Signal waves above router
+        d.arc((cx-62,cy-115,cx+62,cy+5),215,325,fill=yellow,width=8)
+        d.arc((cx-38,cy-88,cx+38,cy-10),215,325,fill=white,width=7)
     elif kind=="SHIELD":
         pts=[(cx,cy-130),(cx+105,cy-80),(cx+85,cy+55),(cx,cy+130),(cx-85,cy+55),(cx-105,cy-80)]
         d.polygon(pts,outline=yellow,fill=(28,49,90))
