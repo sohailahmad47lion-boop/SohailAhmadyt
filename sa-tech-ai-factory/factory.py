@@ -40,7 +40,7 @@ def fetch_private_presenter():
     mp4s = [item for item in files if item.get("type") == "file" and item.get("name", "").lower().endswith((".mp4", ".mov"))]
     matches = [item for item in mp4s if item.get("name") == filename] if filename else mp4s[:1]
     if not matches:
-        raise SystemExit(f"Presenter MP4 not found in private repository: {filename or '(no MP4 files)'}")
+        raise SystemExit(f"Presenter file not found in private repository: {filename or '(no MP4 files)'}")
     chosen = matches[0]
     download_url = chosen.get("download_url")
     if not download_url:
@@ -54,9 +54,9 @@ def fetch_private_presenter():
     template_path = ASSETS / "template.mp4"
     # Reject truncated/wrong uploads before spending time on script generation and TTS.
     duration_probe = OUT / "template_duration_check.jpg"
-    run(["ffmpeg","-y","-ss","25.0","-i",str(template_path),"-frames:v","1",str(duration_probe)])
+    run(["ffmpeg","-y","-ss","15.0","-i",str(template_path),"-frames:v","1",str(duration_probe)])
     if not duration_probe.exists():
-        raise SystemExit("Template validation failed: clip is shorter than 25 seconds. Upload the full 26.67-second template as sa-tech-template.mp4.")
+        raise SystemExit("Template validation failed: clip is shorter than 15 seconds or unreadable. Upload the complete vertical studio template.")
     duration_probe.unlink(missing_ok=True)
     print(f"Private presenter downloaded and duration-checked: {chosen['name']} ({chosen.get('size', 0)} bytes)")
 
