@@ -347,10 +347,10 @@ def make_video(item,index):
     if not 8 <= len(segments) <= 10: raise ValueError("Expected 8-10 aligned Roman Urdu/Urdu subtitle segments.")
     for seg in segments:
         if not seg.get("roman") or not seg.get("urdu"): raise ValueError("A segment is missing Roman Urdu or Urdu script.")
-    duration=asyncio.run(make_audio(segments,audio,srt))
-    kind=make_background(item,bg)
+    duration,timings=asyncio.run(make_audio(segments,audio,srt))
+    make_background(item,bg)
     animation=OUT/f"{index}-{slug}-motion.gif"
-    make_animated_graphic(animation,kind)
+    make_animated_graphic(animation,segments,timings)
 
     # Use the supplied desk presenter when uploaded. Crop the lower/right edge to exclude
     # the Runway mark while keeping the character in frame, then chroma-key green.
@@ -365,7 +365,7 @@ def make_video(item,index):
              "-stream_loop","-1","-i",str(animation),"-filter_complex",fc,"-map","[v]","-map","2:a","-t",str(duration),
              "-c:v","libx264","-preset","veryfast","-c:a","aac","-b:a","128k","-pix_fmt","yuv420p","-movflags","+faststart",str(mp4)]
     else:
-        vf=f"subtitles={srt}:force_style='FontName=DejaVu Sans,FontSize=25,PrimaryColour=&H00FFFFFF,OutlineColour=&H00100B21,BorderStyle=1,Outline=3,Shadow=1,Alignment=2,MarginL=90,MarginR=90,MarginV=75'"
+        vf=f"subtitles={srt}:force_style='FontName=DejaVu Sans,FontSize=25,Bold=1,PrimaryColour=&H00FFFFFF,OutlineColour=&H00100B21,BorderStyle=1,Outline=2,Shadow=3,Alignment=2,MarginL=90,MarginR=90,MarginV=130'"
         fc=f"[0:v][2:v]overlay=0:0:shortest=1,subtitles={srt}:force_style='FontName=DejaVu Sans,FontSize=25,PrimaryColour=&H00FFFFFF,OutlineColour=&H00100B21,BorderStyle=1,Outline=3,Shadow=1,Alignment=2,MarginL=90,MarginR=90,MarginV=75'[v]"
         cmd=["ffmpeg","-y","-loop","1","-i",str(bg),"-i",str(audio),"-stream_loop","-1","-i",str(animation),
              "-filter_complex",fc,"-map","[v]","-map","1:a","-t",str(duration),"-c:v","libx264","-preset","veryfast",
