@@ -66,7 +66,7 @@ Create exactly ONE excellent short-video concept. The channel covers the FULL te
 - gadgets, accessories, troubleshooting, settings, tech myths, new developments
 Choose topics useful to ordinary Urdu/Hindi-speaking people across South Asia and the diaspora. Avoid being Pakistan-only unless the topic is specifically local; clearly label country-specific rules, prices, codes, laws and services.
 
-Language: natural, simple Roman Urdu understood by Hindi/Urdu speakers. Keep technology/app terms in English letters in Roman subtitles. In the Urdu TTS field, use natural Urdu script and familiar Urdu phonetic spellings for English tech terms so the Pakistani Urdu voice pronounces them clearly. Example: roman="Apni Wi-Fi setting check karo." and urdu="اپنی وائی فائی سیٹنگ چیک کرو۔" No music. No sexualized imagery, no girls/women's faces or unrelated people. Use the channel's own anime presenter and original graphics.
+Language: natural, simple Roman Urdu understood by Hindi/Urdu speakers. Keep technology/app terms in English letters in Roman subtitles. In the Urdu TTS field, use natural Urdu script and familiar Urdu phonetic spellings for English tech terms so the Pakistani Urdu voice pronounces them clearly. Example: roman="Apni Wi-Fi setting check karo." and urdu="اپنی وائی فائی سیٹنگ چیک کرو۔" No music. No sexualized imagery, no girls/women's faces or unrelated people. Use the supplied animated studio template as the full-screen background. Show only large yellow Roman Urdu caption phrases in its empty upper grid area; do not add extra graphic panels, icons, music, or a second presenter.
 
 Truth and ethics:
 - The goal is truthful, responsible, useful content. Never claim "100% verified" unless the evidence supports it.
