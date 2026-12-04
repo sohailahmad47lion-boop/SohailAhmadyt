@@ -187,7 +187,7 @@ PlayResX: 720
 PlayResY: 1280
 [V4+ Styles]
 Format: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding
-Style: Caption,DejaVu Sans,42,&H0000D4FF,&H0000D4FF,&H00100B21,&H90000000,-1,0,1,3,2,8,35,35,220,1
+Style: Caption,DejaVu Sans,40,&H0000D4FF,&H0000D4FF,&H00100B21,&H90000000,-1,0,1,3,2,8,35,35,220,1
 [Events]
 Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text
 """
@@ -308,7 +308,7 @@ def make_video(item,index):
         raise SystemExit("Missing template.mp4. Upload sa-tech-template.mp4 to the private assets repository root.")
     # User-provided 720x1280 animated studio clip is the full-screen base.
     # Its source audio is silent; only generated Urdu TTS is mapped.
-    style=("FontName=DejaVu Sans,FontSize=42,Bold=1,"
+    style=("FontName=DejaVu Sans,FontSize=40,Bold=1,"
            "PrimaryColour=&H0000D4FF,OutlineColour=&H00100B21,"
            "BorderStyle=1,Outline=3,Shadow=2,Alignment=8,"
            "MarginL=35,MarginR=35,MarginV=220")
@@ -316,7 +316,7 @@ def make_video(item,index):
     run(["ffmpeg","-y","-stream_loop","-1","-i",str(template),"-i",str(audio),
          "-vf",vf,"-map","0:v:0","-map","1:a:0","-t",str(duration),
          "-c:v","libx264","-preset","veryfast","-crf","23",
-         "-c:a","aac","-b:a","128k","-pix_fmt","yuv420p","-movflags","+faststart",str(mp4)])
+         "-af","highpass=f=75,equalizer=f=150:t=q:w=1:g=1.5,equalizer=f=2800:t=q:w=1:g=1.5,acompressor=threshold=-20dB:ratio=2:attack=15:release=100,loudnorm=I=-16:TP=-1.5:LRA=7","-c:a","aac","-b:a","128k","-pix_fmt","yuv420p","-movflags","+faststart",str(mp4)])
     meta={"title":item["title"],"caption":item["caption"],"hashtags":item.get("hashtags",[]),
           "sources":item["sources"],"review_required":True,"video_file":mp4.name,
           "voice":VOICE,"rate":RATE,"presenter_template":"user-provided 720x1280 animated studio clip"}
