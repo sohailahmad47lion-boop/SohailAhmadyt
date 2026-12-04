@@ -187,7 +187,9 @@ async def make_audio(segments, audio_path, ass_path):
         cursor+=duration
     concat=OUT/"concat.txt"
     concat.write_text("\n".join(f"file '{p.resolve()}'" for p in pieces)+"\n",encoding="utf-8")
-    run(["ffmpeg","-y","-f","concat","-safe","0","-i",str(concat),"-c","copy",str(audio_path)])
+    run(["ffmpeg","-y","-f","concat","-safe","0","-i",str(concat),"-af",
+         "highpass=f=75,equalizer=f=120:t=q:w=1:g=1.5,equalizer=f=3200:t=q:w=1:g=1.8,acompressor=threshold=-18dB:ratio=2:attack=15:release=180,loudnorm=I=-16:TP=-1.5:LRA=11",
+         "-c:a","libmp3lame","-b:a","160k",str(audio_path)])
     header="""[Script Info]
 ScriptType: v4.00+
 PlayResX: 720
@@ -320,7 +322,7 @@ def make_video(item,index):
     style=("FontName=DejaVu Sans,FontSize=40,Bold=1,"
            "PrimaryColour=&H0000D4FF,OutlineColour=&H00100B21,"
            "BorderStyle=1,Outline=3,Shadow=2,Alignment=8,"
-           "MarginL=35,MarginR=35,MarginV=220")
+           "MarginL=35,MarginR=35,MarginV=280")
     vf=f"subtitles={ass}:force_style='{style}'"
     run(["ffmpeg","-y","-stream_loop","-1","-i",str(template),"-i",str(audio),
          "-vf",vf,"-map","0:v:0","-map","1:a:0","-t",str(duration),
