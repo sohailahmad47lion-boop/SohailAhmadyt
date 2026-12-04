@@ -2,6 +2,8 @@ import asyncio, json, os, re, subprocess, textwrap, urllib.request
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 import edge_tts
+import imageio_ffmpeg
+from mutagen.mp3 import MP3
 from google import genai
 
 ROOT = Path(__file__).parent
@@ -94,6 +96,9 @@ Return ONLY valid JSON:
 """
 
 def run(cmd):
+    # Use the FFmpeg binary bundled with the Python package; no slow OS package install.
+    if cmd and cmd[0] == "ffmpeg":
+        cmd[0] = imageio_ffmpeg.get_ffmpeg_exe()
     subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
 
 def font(size, bold=False):
@@ -122,8 +127,7 @@ async def make_audio(segments, audio_path, srt_path):
              "silenceremove=start_periods=1:start_duration=0.08:start_threshold=-42dB:stop_periods=-1:stop_duration=0.10:stop_threshold=-42dB",
              "-c:a","libmp3lame","-q:a","3",str(part)])
         raw.unlink(missing_ok=True)
-        probe = subprocess.check_output(["ffprobe","-v","error","-show_entries","format=duration","-of","default=nw=1:nk=1",str(part)], text=True)
-        duration = float(probe.strip())
+        duration = float(MP3(str(part)).info.length)
         pieces.append(part)
         entries.append(f"{i}\n{stamp(cursor)} --> {stamp(cursor+duration)}\n{seg['roman']}\n")
         cursor += duration
