@@ -136,7 +136,18 @@ async def make_audio(segments, audio_path, ass_path):
         timings.append((cursor,cursor+duration))
         # Reveal only short 2-3 word groups, instead of showing the whole sentence at once.
         words=seg["roman"].split()
-        chunks=[" ".join(words[j:j+3]) for j in range(0,len(words),3)] or [seg["roman"]]
+        # Aim for 4-6 words per caption card; distribute words evenly.
+        group_count=max(1,(len(words)+5)//6)
+        if len(words)//group_count < 4:
+            group_count=1
+        base,extra=divmod(len(words),group_count)
+        chunks=[]
+        pos=0
+        for group_index in range(group_count):
+            size=base+(1 if group_index<extra else 0)
+            chunks.append(" ".join(words[pos:pos+size]))
+            pos+=size
+        chunks=chunks or [seg["roman"]]
         weights=[max(1,len(x.replace(" ",""))) for x in chunks]
         total=sum(weights)
         t=cursor
@@ -154,7 +165,7 @@ PlayResX: 1080
 PlayResY: 1920
 [V4+ Styles]
 Format: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding
-Style: Caption,DejaVu Sans,25,&H00FFFFFF,&H0000D4FF,&H00100B21,&H90000000,-1,0,1,2,3,2,90,90,130,1
+Style: Caption,DejaVu Sans,30,&H00FFFFFF,&H0000D4FF,&H00100B21,&H90000000,-1,0,1,2,3,2,90,90,130,1
 [Events]
 Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text
 """
@@ -360,7 +371,7 @@ def make_video(item,index):
             "scale=980:552:force_original_aspect_ratio=decrease")
         fc=(f"[1:v]{vf}[fg];[0:v][fg]overlay=(W-w)/2:570:shortest=1[base];"
             f"[3:v]format=rgba[anim];[base][anim]overlay=0:0:shortest=1,"
-            f"subtitles={srt}:force_style='FontName=DejaVu Sans,FontSize=25,Bold=1,PrimaryColour=&H00FFFFFF,OutlineColour=&H00100B21,BorderStyle=1,Outline=2,Shadow=3,Alignment=2,MarginL=90,MarginR=90,MarginV=130'[v]")
+            f"subtitles={srt}:force_style='FontName=DejaVu Sans,FontSize=30,Bold=1,PrimaryColour=&H00FFFFFF,OutlineColour=&H00100B21,BorderStyle=1,Outline=2,Shadow=3,Alignment=2,MarginL=90,MarginR=90,MarginV=130'[v]")
         cmd=["ffmpeg","-y","-loop","1","-i",str(bg),"-stream_loop","-1","-i",str(desk),"-i",str(audio),
              "-stream_loop","-1","-i",str(animation),"-filter_complex",fc,"-map","[v]","-map","2:a","-t",str(duration),
              "-c:v","libx264","-preset","veryfast","-c:a","aac","-b:a","128k","-pix_fmt","yuv420p","-movflags","+faststart",str(mp4)]
