@@ -342,27 +342,39 @@ def main():
     # Retry script generation if the model ignores the required segment count/schema.
     videos = []
     feedback = ""
-    for attempt in range(1, 4):
-        prompt = PROMPT if not feedback else PROMPT + "\\n\\nCORRECTION REQUIRED: " + feedback + " Return exactly ONE video with 8 to 10 segments. Every segment MUST contain both roman and urdu strings. Do not omit segments."
-        response = client.models.generate_content(model=MODEL, contents=prompt,
-            config={"temperature":0.25, "response_mime_type":"application/json"})
-        try:
-            data = json.loads(response.text)
-            candidate = data.get("videos", [])
-            if len(candidate) != 1:
-                raise ValueError("JSON must contain exactly one video in videos array.")
-            segments = candidate[0].get("segments", [])
-            if not isinstance(segments, list) or not 8 <= len(segments) <= 10:
-                raise ValueError(f"Returned {len(segments) if isinstance(segments,list) else 'invalid'} segments; exactly 8-10 required.")
-            if any(not isinstance(s,dict) or not s.get("roman") or not s.get("urdu") for s in segments):
-                raise ValueError("Every segment must contain non-empty roman and urdu text.")
-            if not candidate[0].get("title") or not candidate[0].get("caption") or not candidate[0].get("sources"):
-                raise ValueError("Missing title, caption, or sources.")
-            videos = candidate
+    fallback_models = [x.strip() for x in os.environ.get("GEMINI_FALLBACK_MODELS", "gemini-3.8-flash,gemini-3.5-flash").split(",") if x.strip()]
+    model_candidates = list(dict.fromkeys([MODEL] + fallback_models))
+    for model_name in model_candidates:
+        print(f"Trying script model: {model_name}")
+        for attempt in range(1, 4):
+            prompt = PROMPT if not feedback else PROMPT + "\\n\\nCORRECTION REQUIRED: " + feedback + " Return exactly ONE video with 8 to 10 segments. Every segment MUST contain both roman and urdu strings. Do not omit segments."
+            try:
+                response = client.models.generate_content(model=model_name, contents=prompt,
+                    config={"temperature":0.25, "response_mime_type":"application/json"})
+            except Exception as exc:
+                feedback = str(exc)
+                print(f"Model {model_name} request attempt {attempt}/3 failed: {feedback}")
+                # Availability/quota/server errors move to the next configured model.
+                break
+            try:
+                data = json.loads(response.text)
+                candidate = data.get("videos", [])
+                if len(candidate) != 1:
+                    raise ValueError("JSON must contain exactly one video in videos array.")
+                segments = candidate[0].get("segments", [])
+                if not isinstance(segments, list) or not 8 <= len(segments) <= 10:
+                    raise ValueError(f"Returned {len(segments) if isinstance(segments,list) else 'invalid'} segments; exactly 8-10 required.")
+                if any(not isinstance(s,dict) or not s.get("roman") or not s.get("urdu") for s in segments):
+                    raise ValueError("Every segment must contain non-empty roman and urdu text.")
+                if not candidate[0].get("title") or not candidate[0].get("caption") or not candidate[0].get("sources"):
+                    raise ValueError("Missing title, caption, or sources.")
+                videos = candidate
+                break
+            except Exception as exc:
+                feedback = str(exc)
+                print(f"Script validation attempt {attempt}/3 failed on {model_name}: {feedback}")
+        if videos:
             break
-        except Exception as exc:
-            feedback = str(exc)
-            print(f"Script validation attempt {attempt}/3 failed: {feedback}")
     if not videos:
         raise SystemExit("Gemini did not return a valid 8-10 segment video after 3 attempts.")
     (OUT/"daily_plan.json").write_text(json.dumps(videos,ensure_ascii=False,indent=2),encoding="utf-8")
