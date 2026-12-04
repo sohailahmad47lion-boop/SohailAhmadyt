@@ -196,7 +196,7 @@ PlayResX: 720
 PlayResY: 1280
 [V4+ Styles]
 Format: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding
-Style: Caption,DejaVu Sans,40,&H0000D4FF,&H0000D4FF,&H00100B21,&H90000000,-1,0,1,3,2,8,35,35,220,1
+Style: Caption,DejaVu Sans,40,&H0000D4FF,&H0000D4FF,&H00100B21,&H90000000,-1,0,1,3,2,8,35,35,280,1
 [Events]
 Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text
 """
@@ -305,8 +305,6 @@ def make_background(item, path):
     return kind
 
 def make_video(item,index):
-    # Re-test after accepting MOV source files.
-    # TEMPORARY_TEMPLATE_TEST: validate the complete template render in GitHub Actions.
     slug=re.sub(r"[^a-z0-9]+","-",item["title"].lower()).strip("-")[:40] or f"video-{index}"
     audio=OUT/f"{index}-{slug}.mp3"; ass=OUT/f"{index}-{slug}.ass"; mp4=OUT/f"{index}-{slug}.mp4"
     segments=item.get("segments",[])
@@ -316,7 +314,7 @@ def make_video(item,index):
     duration,_=asyncio.run(make_audio(segments,audio,ass))
     template=ASSETS/"template.mp4"
     if not template.exists():
-        raise SystemExit("Missing template.mp4. Upload sa-tech-template.mp4 to the private assets repository root.")
+        raise SystemExit("Template download did not complete. Check the configured private MOV asset and token permissions.")
     # User-provided 720x1280 animated studio clip is the full-screen base.
     # Its source audio is silent; only generated Urdu TTS is mapped.
     style=("FontName=DejaVu Sans,FontSize=40,Bold=1,"
