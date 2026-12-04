@@ -8,7 +8,7 @@ Free-first starter for generating one Roman Urdu technology-awareness short vide
 - Pillow + FFmpeg render vertical videos with larger Roman Urdu subtitles, a compact visual guide, and tighter Urdu TTS pacing.
 - GitHub Actions runs daily and uploads MP4 + JSON metadata as artifacts.
 - Artifacts are retained for 1 day; intermediate voice, subtitle, image and render files are not uploaded.
-- The anime presenter is fetched at runtime from the separate private repository `sohailahmad47lion-boop/SA-Tech-Private-Assets`.
+- The user's 26.67-second animated studio template is fetched at runtime from the private repository as `sa-tech-template.mp4`; the workflow loops it to match the generated Urdu narration. Yellow Roman Urdu caption phrases appear in the empty upper grid area. The original clip audio is discarded and only generated Urdu TTS is used.
 
 ## Required GitHub setup
 1. In GitHub, create a **fine-grained personal access token** with access limited to `SA-Tech-Private-Assets` and **Contents: Read-only** permission. No write or admin permission is needed.
@@ -20,7 +20,7 @@ Free-first starter for generating one Roman Urdu technology-awareness short vide
 ## Important limitations
 - This project currently generates videos only. It does NOT publish to Facebook, Instagram, YouTube or TikTok.
 - AI-proposed source URLs are leads, not proof. The current code does not independently open and fact-check sources. Public auto-publishing must remain OFF until source verification and risk checks exist.
-- The workflow currently selects one named 24fps presenter clip from the private repository. The other three clips remain stored privately and are not used yet.
+- The workflow now expects the exact file `sa-tech-template.mp4` at the root of the private assets repository. Keep the older green-screen presenter file until the new template has been uploaded and one full workflow run has been checked.
 - `edge-tts` relies on an online service; it is not a guaranteed unlimited or permanent free TTS contract.
 - GitHub Actions quotas, Gemini free limits, service availability and scheduled-run timing can change. Rs. 0 cannot be guaranteed indefinitely.
 - The private presenter is downloaded to the temporary GitHub runner and removed after rendering. Generated MP4/JSON artifacts are retained for one day; intermediate files are cleaned.
