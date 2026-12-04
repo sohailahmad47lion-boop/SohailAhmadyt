@@ -51,7 +51,14 @@ def fetch_private_presenter():
             (ASSETS / "template.mp4").write_bytes(response.read())
     except Exception as exc:
         raise SystemExit(f"Could not download private presenter: {exc}")
-    print(f"Private presenter downloaded: {chosen['name']} ({chosen.get('size', 0)} bytes)")
+    template_path = ASSETS / "template.mp4"
+    # Reject truncated/wrong uploads before spending time on script generation and TTS.
+    duration_probe = OUT / "template_duration_check.jpg"
+    run(["ffmpeg","-y","-ss","25.0","-i",str(template_path),"-frames:v","1",str(duration_probe)])
+    if not duration_probe.exists():
+        raise SystemExit("Template validation failed: clip is shorter than 25 seconds. Upload the full 26.67-second template as sa-tech-template.mp4.")
+    duration_probe.unlink(missing_ok=True)
+    print(f"Private presenter downloaded and duration-checked: {chosen['name']} ({chosen.get('size', 0)} bytes)")
 
 
 PROMPT = """
