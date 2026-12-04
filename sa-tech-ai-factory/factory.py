@@ -372,7 +372,7 @@ def make_video(item,index):
          "-c:v","libx264","-preset","veryfast","-crf","23",
          "-af","highpass=f=75,equalizer=f=150:t=q:w=1:g=1.5,equalizer=f=2800:t=q:w=1:g=1.5,acompressor=threshold=-20dB:ratio=2:attack=15:release=100,loudnorm=I=-16:TP=-1.5:LRA=7","-c:a","aac","-b:a","128k","-pix_fmt","yuv420p","-movflags","+faststart",str(mp4)])
     meta={"title":item["title"],"caption":item["caption"],"hashtags":item.get("hashtags",[]),
-          "sources":item["sources"],"review_required":True,"video_file":mp4.name,
+          "sources":item["sources"],"research_date":item.get("research_date"),"research_note":item.get("research_note"),"research_method":item.get("research_method"),"review_required":True,"video_file":mp4.name,
           "voice":VOICE,"rate":RATE,"presenter_template":"user-provided 720x1280 animated studio clip"}
     (OUT/f"{index}-{slug}.json").write_text(json.dumps(meta,ensure_ascii=False,indent=2),encoding="utf-8")
     print(f"Created {mp4}")
@@ -380,7 +380,7 @@ def make_video(item,index):
 def main():
     fetch_private_presenter()
     research_date = datetime.now(ZoneInfo('Asia/Karachi')).strftime('%A, %B %d, %Y')
-    research_prompt = (PROMPT + '\\n\\nRESEARCH DATE (Pakistan time): ' + research_date
+    research_prompt = (PROMPT + '\n\nRESEARCH DATE (Pakistan time): ' + research_date
         + '. Research current global technology developments available today, prioritizing the last 72 hours. Search before choosing a topic. Do not reuse an old topic merely because it is easy. The topic must help ordinary people across Pakistan, India, Bangladesh, Nepal and the diaspora; label country-specific information. Choose one genuinely useful, interesting, timely topic.')
     videos = []
     feedback = ''
@@ -389,7 +389,7 @@ def main():
     model_candidates = list(dict.fromkeys([MODEL] + fallback_models[:1]))
     for model_name in model_candidates:
         print(f'Researching current technology news with Google Search grounding: {model_name}')
-        prompt = research_prompt if not feedback else research_prompt + '\\n\\nCORRECTION REQUIRED: ' + feedback
+        prompt = research_prompt if not feedback else research_prompt + '\n\nCORRECTION REQUIRED: ' + feedback
         try:
             response = client.models.generate_content(model=model_name, contents=prompt,
                 config=types.GenerateContentConfig(temperature=0.25, tools=[types.Tool(google_search=types.GoogleSearch())]))
@@ -400,7 +400,7 @@ def main():
         grounded_urls = get_grounded_source_urls(response)
         try:
             raw_text = response.text or ''
-            match = re.search(r'\\{[\\s\\S]*\\}', raw_text)
+            match = re.search(r'\{[\s\S]*\}', raw_text)
             if not match:
                 raise ValueError('Grounded response did not contain a JSON object.')
             data = json.loads(match.group(0))
