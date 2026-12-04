@@ -35,7 +35,6 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           PRIVATE_ASSETS_TOKEN: ${{ secrets.PRIVATE_ASSETS_TOKEN }}
           PRIVATE_ASSETS_REPO: sohailahmad47lion-boop/SA-Tech-Private-Assets
-          PRIVATE_PRESENTER_FILE: Gen-4 Turbo Use uploaded reference image as strict subject reference Produce a 10s cinematic anime short, 1920x1080, 24fps, preserve greenscreen background Movement directives- Head & gaze natural s.mp4
           GEMINI_MODEL: gemini-3.5-flash-lite
           TTS_VOICE: ur-PK-AsadNeural
           TTS_RATE: +15%
