@@ -73,7 +73,7 @@ Create exactly ONE excellent short-video concept. The channel covers the FULL te
 - gadgets, accessories, troubleshooting, settings, tech myths, new developments
 Choose topics useful to ordinary Urdu/Hindi-speaking people across South Asia and the diaspora. Avoid being Pakistan-only unless the topic is specifically local; clearly label country-specific rules, prices, codes, laws and services.
 
-Language: natural, simple Roman Urdu understood by Hindi/Urdu speakers. Keep technology/app terms in English letters in Roman subtitles. In the Urdu TTS field, use natural Urdu script and familiar Urdu phonetic spellings for English tech terms so the Pakistani Urdu voice pronounces them clearly. Example: roman="Apni Wi-Fi setting check karo." and urdu="اپنی وائی فائی سیٹنگ چیک کرو۔" No music. No sexualized imagery, no girls/women's faces or unrelated people. Use the supplied animated studio template as the full-screen background. Show only large yellow Roman Urdu caption phrases in its empty upper grid area; do not add extra graphic panels, icons, music, or a second presenter.
+Language: natural, simple Roman Urdu understood by Hindi/Urdu speakers. Keep technology/app terms in English letters in Roman subtitles. In the Urdu TTS field, write genuinely natural, conversational Pakistani Urdu in Urdu script. Do not mechanically transliterate every English word: use natural Urdu equivalents where they sound clearer (for example "آسانی سے" instead of "ایزیلی", "استعمال کریں" instead of "یوز کریں", "فعال کریں" instead of "اینیبل کریں"). Keep only familiar tech names/terms in Urdu phonetic spelling where that is how Urdu speakers naturally say them. Roman subtitle words MUST have correct spaces; never join words such as "bilkul secure" into "bilkulsecure". Example: roman="Apni Wi-Fi setting check karo." and urdu="اپنی وائی فائی سیٹنگ چیک کرو۔" No music. No sexualized imagery, no girls/women's faces or unrelated people. Use the supplied animated studio template as the full-screen background. Show only large yellow Roman Urdu caption phrases in its empty upper grid area; do not add extra graphic panels, icons, music, or a second presenter.
 
 Truth and ethics:
 - The goal is truthful, responsible, useful content. Never claim "100% verified" unless the evidence supports it.
@@ -84,6 +84,9 @@ Truth and ethics:
 - Direct on-screen proof is not always possible. In that case explain the evidence accurately, cite/link sources in the caption/description, and do not pretend a screen recording or personal test was performed.
 - No defamatory claims against named companies or people without strong, attributable evidence.
 - Avoid clickbait, fake urgency and guaranteed earning claims.
+- Never use absolute claims such as "completely unsafe" or "hackers can easily steal everything" unless a source directly supports that exact scope.
+- For public Wi-Fi topics: do not claim a VPN is mandatory or that every public hotspot exposes passwords. Explain the real risk in context, mention HTTPS protections, and state that a VPN adds an encrypted tunnel but does not make phishing, malicious apps or unsafe websites safe. Do not broadly claim all free VPNs are unsafe; explain the trade-off and advise checking provider trust/privacy policy.
+- Before returning JSON, proofread every Roman Urdu sentence for spacing, grammar and natural speech, then check the Urdu TTS sentence conveys the same meaning in natural Urdu.
 
 Each video should have a clear hook, practical explanation and useful takeaway. Spoken content should be concise and engaging. Return 8-10 short aligned sentence segments for the single video. Use energetic, confident, conversational delivery: strong opening, active verbs, short sentences, no filler, no robotic formal wording. Keep each spoken sentence compact (roughly 5-12 words where natural). Add punctuation that guides lively but clear TTS delivery. Avoid ellipses and long comma chains. Each segment must contain both "roman" (spoken subtitle) and "urdu" (same sentence in Urdu script for the Urdu voice). Preserve exact meaning and order. Do not return a single script field.
 
@@ -182,7 +185,7 @@ async def make_audio(segments, audio_path, ass_path):
         t=cursor
         for chunk,weight in zip(chunks,weights):
             span=duration*weight/total
-            entries.append(f"Dialogue: 0,{ass_stamp(t)},{ass_stamp(t+span)},Caption,,0,0,0,,{{\\fad(70,50)}}{chunk}")
+            entries.append(f"Dialogue: 0,{ass_stamp(t)},{ass_stamp(t+span)},Caption,,0,0,0,,{{\\an8\\pos(360,320)\\fad(70,50)}}{chunk}")
             t+=span
         cursor+=duration
     concat=OUT/"concat.txt"
