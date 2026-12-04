@@ -1,4 +1,6 @@
 import asyncio, json, os, re, subprocess, textwrap, urllib.request
+from datetime import datetime
+from zoneinfo import ZoneInfo
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 import edge_tts
@@ -71,7 +73,7 @@ def fetch_private_presenter():
 PROMPT = """
 You are the editorial researcher and scriptwriter for SA Tech, a Roman Urdu technology-awareness channel for Urdu/Hindi-speaking audiences in Pakistan, India, Bangladesh, Nepal and diaspora communities in the Gulf, UK, USA and elsewhere.
 
-Create exactly ONE excellent short-video concept. The channel covers the FULL technology and digital-life space, not only SIM or WhatsApp:
+Create exactly ONE excellent short-video concept. The channel covers the FULL technology and digital-life space, not only SIM or WhatsApp. First use Google Search to research current developments as of the date supplied in the prompt. Prefer meaningful developments from the last 72 hours. If no genuinely useful recent development is sufficiently verified, choose a practical evergreen topic using current official documentation; never invent a breaking story. Rotate across the channel's broad technology categories.
 - phones, Android, iPhone, laptops, PCs, apps, software, operating systems, updates
 - internet, Wi-Fi, broadband, telecom, SIM, mobile balance, packages, networks
 - AI tools, websites, online services, digital productivity
@@ -86,7 +88,7 @@ Truth and ethics:
 - The goal is truthful, responsible, useful content. Never claim "100% verified" unless the evidence supports it.
 - Do not invent statistics, quotes, prices, codes, laws, features, dates or allegations.
 - Prefer primary sources: official product/vendor help pages, telecom operators, regulators, government notices, security advisories and original documentation. Use reputable independent reporting when primary evidence is unavailable.
-- Provide 2-4 source URLs for factual topics and state which country/region each fact applies to.
+- Use Google Search results as research evidence, not memory. Prefer primary sources: official product/vendor release notes, support pages, security advisories, regulators, standards bodies and government notices. Use reputable independent reporting (Reuters, AP, BBC, The Verge, Ars Technica) for context when needed.\n- Provide 2-4 source URLs actually present in the Google Search grounding citations returned for this request. Never invent or guess a URL. At least one source should be an official primary source when one exists. State which country/region each fact applies to.\n- Focus on the date in the prompt and developments from the last 72 hours. Include publication/update dates in the research note. If an item is older, explain why it remains relevant.
 - If the claim cannot be verified, do not state it as fact. Explain uncertainty or choose another topic.
 - Direct on-screen proof is not always possible. In that case explain the evidence accurately, cite/link sources in the caption/description, and do not pretend a screen recording or personal test was performed.
 - No defamatory claims against named companies or people without strong, attributable evidence.
@@ -111,6 +113,18 @@ Return ONLY valid JSON:
   ]
 }
 """
+
+def get_grounded_source_urls(response):
+    """Return only URLs supplied in Gemini Google Search grounding metadata."""
+    found = []
+    for candidate in (getattr(response, 'candidates', None) or []):
+        metadata = getattr(candidate, 'grounding_metadata', None)
+        for chunk in (getattr(metadata, 'grounding_chunks', None) or []):
+            web = getattr(chunk, 'web', None)
+            uri = getattr(web, 'uri', None) if web else None
+            if isinstance(uri, str) and uri.startswith('https://') and uri not in found:
+                found.append(uri)
+    return found
 
 def run(cmd):
     # Use the FFmpeg binary bundled with the Python package; no slow OS package install.
@@ -365,54 +379,67 @@ def make_video(item,index):
 
 def main():
     fetch_private_presenter()
-    # Retry script generation if the model ignores the required segment count/schema.
+    research_date = datetime.now(ZoneInfo('Asia/Karachi')).strftime('%A, %B %d, %Y')
+    research_prompt = (PROMPT + '\\n\\nRESEARCH DATE (Pakistan time): ' + research_date
+        + '. Research current global technology developments available today, prioritizing the last 72 hours. Search before choosing a topic. Do not reuse an old topic merely because it is easy. The topic must help ordinary people across Pakistan, India, Bangladesh, Nepal and the diaspora; label country-specific information. Choose one genuinely useful, interesting, timely topic.')
     videos = []
-    feedback = ""
-    fallback_models = [x.strip() for x in os.environ.get("GEMINI_FALLBACK_MODELS", "gemini-3.8-flash,gemini-3.5-flash").split(",") if x.strip()]
-    model_candidates = list(dict.fromkeys([MODEL] + fallback_models))
+    feedback = ''
+    fallback_models = [x.strip() for x in os.environ.get('GEMINI_FALLBACK_MODELS', 'gemini-3.8-flash,gemini-3.5-flash').split(',') if x.strip()]
+    # One grounded research/script call per model; avoid repeated quota-consuming generations.
+    model_candidates = list(dict.fromkeys([MODEL] + fallback_models[:1]))
     for model_name in model_candidates:
-        print(f"Trying script model: {model_name}")
-        for attempt in range(1, 4):
-            prompt = PROMPT if not feedback else PROMPT + "\n\nCORRECTION REQUIRED: " + feedback + " Return exactly ONE video with 8 to 10 segments. Every segment MUST contain both roman and urdu strings. Do not omit segments."
-            try:
-                response = client.models.generate_content(model=model_name, contents=prompt,
-                    config={"temperature":0.25, "response_mime_type":"application/json"})
-            except Exception as exc:
-                print(f"Model {model_name} request attempt {attempt}/3 failed: {exc}")
-                # Availability/quota/server errors move to the next configured model.
-                break
-            try:
-                data = json.loads(response.text)
-                candidate = data.get("videos", [])
-                if len(candidate) != 1:
-                    raise ValueError("JSON must contain exactly one video in videos array.")
-                segments = candidate[0].get("segments", [])
-                if not isinstance(segments, list) or not 8 <= len(segments) <= 10:
-                    raise ValueError(f"Returned {len(segments) if isinstance(segments,list) else 'invalid'} segments; exactly 8-10 required.")
-                if any(not isinstance(s,dict) or not s.get("roman") or not s.get("urdu") for s in segments):
-                    raise ValueError("Every segment must contain non-empty roman and urdu text.")
-                if not candidate[0].get("title") or not candidate[0].get("caption"):
-                    raise ValueError("Missing title or caption.")
-                sources = candidate[0].get("sources")
-                if not isinstance(sources, list) or not 2 <= len(sources) <= 4:
-                    raise ValueError("Provide 2-4 source URLs for factual verification.")
-                if any(not isinstance(url, str) or not re.match(r"^https://", url.strip(), re.I) for url in sources):
-                    raise ValueError("Every source must be a complete HTTPS URL.")
-                if any(len(s.get("roman", "").split()) < 2 or len(s.get("urdu", "").strip()) < 3 for s in segments):
-                    raise ValueError("A segment is too short or incomplete; rewrite it naturally.")
-                videos = candidate
-                break
-            except Exception as exc:
-                feedback = str(exc)
-                print(f"Script validation attempt {attempt}/3 failed on {model_name}: {feedback}")
-        if videos:
+        print(f'Researching current technology news with Google Search grounding: {model_name}')
+        prompt = research_prompt if not feedback else research_prompt + '\\n\\nCORRECTION REQUIRED: ' + feedback
+        try:
+            response = client.models.generate_content(model=model_name, contents=prompt,
+                config=types.GenerateContentConfig(temperature=0.25, tools=[types.Tool(google_search=types.GoogleSearch())]))
+        except Exception as exc:
+            feedback = f'Grounded research call failed: {exc}'
+            print(feedback)
+            continue
+        grounded_urls = get_grounded_source_urls(response)
+        try:
+            raw_text = response.text or ''
+            match = re.search(r'\\{[\\s\\S]*\\}', raw_text)
+            if not match:
+                raise ValueError('Grounded response did not contain a JSON object.')
+            data = json.loads(match.group(0))
+            candidate = data.get('videos', [])
+            if len(candidate) != 1:
+                raise ValueError('JSON must contain exactly one video in videos array.')
+            segments = candidate[0].get('segments', [])
+            if not isinstance(segments, list) or not 8 <= len(segments) <= 10:
+                raise ValueError('Exactly 8-10 aligned segments are required.')
+            if any(not isinstance(seg, dict) or not seg.get('roman') or not seg.get('urdu') for seg in segments):
+                raise ValueError('Every segment must contain Roman subtitles and Urdu TTS.')
+            if not candidate[0].get('title') or not candidate[0].get('caption') or not candidate[0].get('research_note'):
+                raise ValueError('Missing title, caption or dated research note.')
+            sources = candidate[0].get('sources')
+            if not isinstance(sources, list) or not 2 <= len(sources) <= 4:
+                raise ValueError('Provide 2-4 research source URLs.')
+            if not grounded_urls:
+                raise ValueError('Google Search returned no grounding citations; refusing an unverified script.')
+            allowed = {u.rstrip('/') for u in grounded_urls}
+            if any(not isinstance(url, str) or url.rstrip('/') not in allowed for url in sources):
+                raise ValueError('One or more script sources were not returned by Google Search grounding.')
+            if any(len(seg.get('roman', '').split()) < 2 or len(seg.get('urdu', '').strip()) < 3 for seg in segments):
+                raise ValueError('A segment is too short or incomplete.')
+            candidate[0]['research_date'] = research_date
+            candidate[0]['research_method'] = 'Gemini with Google Search grounding; source URLs checked against returned grounding citations'
+            videos = candidate
+            print(f'Research verified: {len(grounded_urls)} grounding URLs; selected {len(sources)} cited sources.')
             break
+        except Exception as exc:
+            feedback = str(exc)
+            print(f'Grounded script validation failed: {feedback}')
     if not videos:
-        raise SystemExit("Gemini did not return a valid 8-10 segment video after all configured model fallbacks.")
-    (OUT/"daily_plan.json").write_text(json.dumps(videos,ensure_ascii=False,indent=2),encoding="utf-8")
-    for i,item in enumerate(videos,1): make_video(item,i)
+        raise SystemExit('No sufficiently grounded current script was produced. Refusing to create an unsupported video.')
+    (OUT/'daily_plan.json').write_text(json.dumps(videos, ensure_ascii=False, indent=2), encoding='utf-8')
+    for i, item in enumerate(videos, 1):
+        make_video(item, i)
     for p in ASSETS.glob('*'):
-        if p.is_file(): p.unlink()
+        if p.is_file():
+            p.unlink()
     for p in OUT.glob('*'):
         if p.is_file() and p.suffix.lower() not in ('.mp4', '.json'):
             p.unlink()
