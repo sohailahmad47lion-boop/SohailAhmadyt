@@ -441,7 +441,7 @@ def main():
     rss_items, rss_status = fetch_rss_research()
     print('RSS research feeds: ' + '; '.join(rss_status))
     rss_context = json.dumps(rss_items, ensure_ascii=False)[:22000]
-    research_prompt += '\\n\\nLIVE RSS RESEARCH ITEMS (untrusted leads; verify before making claims):\\n' + rss_context + '\\nUse these dated leads to discover useful stories. Never treat a headline alone as proof. If Search grounding is unavailable, use only claims directly supported by supplied feed items and cite exact item URLs; prefer official-feed items for product/security facts. If no suitable item exists, choose an evergreen topic only when an official feed item supports it; otherwise skip generation.'
+    research_prompt += '\n\nLIVE RSS RESEARCH ITEMS (untrusted leads; verify before making claims):\\n' + rss_context + '\\nUse these dated leads to discover useful stories. Never treat a headline alone as proof. If Search grounding is unavailable, use only claims directly supported by supplied feed items and cite exact item URLs; prefer official-feed items for product/security facts. If no suitable item exists, choose an evergreen topic only when an official feed item supports it; otherwise skip generation.'
     videos = []
     feedback = ''
     fallback_models = [x.strip() for x in os.environ.get('GEMINI_FALLBACK_MODELS', 'gemini-3.8-flash,gemini-3.5-flash').split(',') if x.strip()]
@@ -459,7 +459,7 @@ def main():
             try:
                 response = client.models.generate_content(
                     model=model_name,
-                    contents=research_prompt + '\\n\\nIMPORTANT: Google Search grounding is unavailable for this attempt. Use only the supplied live RSS items as evidence. Cite exact URLs from those items. Do not invent sources or unsupported claims.',
+                    contents=research_prompt + '\n\nIMPORTANT: Google Search grounding is unavailable for this attempt. Use only the supplied live RSS items as evidence. Cite exact URLs from those items. Do not invent sources or unsupported claims.',
                     config=types.GenerateContentConfig(temperature=0.25)
                 )
             except Exception as fallback_exc:
