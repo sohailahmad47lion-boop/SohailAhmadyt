@@ -40,6 +40,7 @@ jobs:
           PRIVATE_ASSETS_REPO: sohailahmad47lion-boop/SA-Tech-Private-Assets
           PRIVATE_PRESENTER_FILE: copy_EC449662-31D1-4C0C-A884-4A1D050084B0.mov
           GEMINI_MODEL: gemini-3.5-flash-lite
+          GEMINI_FALLBACK_MODELS: gemini-3.8-flash,gemini-3.5-flash
           TTS_VOICE: ur-PK-AsadNeural
           TTS_RATE: +5%
         run: python factory.py
