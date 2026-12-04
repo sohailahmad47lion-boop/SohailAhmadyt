@@ -236,6 +236,37 @@ def make_background(item, path):
     # Small creator handle only; subtitle lane remains clear above it.
     d.text((76,1890),"@sohailahmadyt",font=font(27,True),fill=yellow)
     im.save(path)
+    return kind
+
+def make_animated_graphic(path, kind):
+    # Transparent looping motion accents over the topic card.
+    frames=[]
+    for frame in range(24):
+        layer=Image.new("RGBA",(1080,1920),(0,0,0,0))
+        draw=ImageDraw.Draw(layer)
+        pulse=frame%12
+        radius=112+pulse*5
+        alpha=max(55,220-pulse*13)
+        draw.ellipse((270-radius,1400-radius,270+radius,1400+radius),
+                     outline=(255,212,0,alpha),width=7)
+        if kind=="WIFI":
+            t=frame/23.0
+            x=int(178+230*t)
+            y=int(1285-45*abs(0.5-t)*2)
+            draw.ellipse((x-13,y-13,x+13,y+13),fill=(255,212,0,235))
+        elif kind=="SHIELD":
+            y=1285+(frame%16)*12
+            draw.line((190,y,350,y),fill=(255,212,0,190),width=6)
+        elif kind=="BATTERY":
+            width=70+(frame%12)*8
+            draw.rounded_rectangle((205,1360,205+width,1440),radius=12,outline=(255,212,0,220),width=6)
+        else:
+            x=185+(frame%24)*8
+            draw.ellipse((x-10,1390,x+10,1410),fill=(255,212,0,220))
+        scan_x=470+int(frame/23*460)
+        draw.rounded_rectangle((scan_x,1318,scan_x+8,1558),radius=4,fill=(255,212,0,125))
+        frames.append(layer)
+    frames[0].save(path,save_all=True,append_images=frames[1:],duration=80,loop=0,disposal=2,transparency=0)
 
 def make_video(item,index):
     slug=re.sub(r"[^a-z0-9]+","-",item["title"].lower()).strip("-")[:40] or f"video-{index}"
@@ -246,7 +277,9 @@ def make_video(item,index):
     for seg in segments:
         if not seg.get("roman") or not seg.get("urdu"): raise ValueError("A segment is missing Roman Urdu or Urdu script.")
     duration=asyncio.run(make_audio(segments,audio,srt))
-    make_background(item,bg)
+    kind=make_background(item,bg)
+    animation=OUT/f"{index}-{slug}-motion.gif"
+    make_animated_graphic(animation,kind)
 
     # Use the supplied desk presenter when uploaded. Crop the lower/right edge to exclude
     # the Runway mark while keeping the character in frame, then chroma-key green.
@@ -254,14 +287,18 @@ def make_video(item,index):
     if desk.exists():
         vf=("crop=iw-110:ih-65:0:0,chromakey=0x00D000:0.18:0.08,"
             "scale=980:552:force_original_aspect_ratio=decrease")
-        fc=f"[1:v]{vf}[fg];[0:v][fg]overlay=(W-w)/2:570:shortest=1,subtitles={srt}:force_style='FontName=DejaVu Sans,FontSize=25,PrimaryColour=&H00FFFFFF,OutlineColour=&H00100B21,BorderStyle=1,Outline=3,Shadow=1,Alignment=2,MarginL=90,MarginR=90,MarginV=75'[v]"
+        fc=(f"[1:v]{vf}[fg];[0:v][fg]overlay=(W-w)/2:570:shortest=1[base];"
+            f"[3:v]format=rgba[anim];[base][anim]overlay=0:0:shortest=1,"
+            f"subtitles={srt}:force_style='FontName=DejaVu Sans,FontSize=25,PrimaryColour=&H00FFFFFF,OutlineColour=&H00100B21,BorderStyle=1,Outline=3,Shadow=1,Alignment=2,MarginL=90,MarginR=90,MarginV=75'[v]")
         cmd=["ffmpeg","-y","-loop","1","-i",str(bg),"-stream_loop","-1","-i",str(desk),"-i",str(audio),
-             "-filter_complex",fc,"-map","[v]","-map","2:a","-t",str(duration),"-c:v","libx264","-preset","veryfast",
-             "-c:a","aac","-b:a","128k","-pix_fmt","yuv420p","-movflags","+faststart",str(mp4)]
+             "-stream_loop","-1","-i",str(animation),"-filter_complex",fc,"-map","[v]","-map","2:a","-t",str(duration),
+             "-c:v","libx264","-preset","veryfast","-c:a","aac","-b:a","128k","-pix_fmt","yuv420p","-movflags","+faststart",str(mp4)]
     else:
         vf=f"subtitles={srt}:force_style='FontName=DejaVu Sans,FontSize=25,PrimaryColour=&H00FFFFFF,OutlineColour=&H00100B21,BorderStyle=1,Outline=3,Shadow=1,Alignment=2,MarginL=90,MarginR=90,MarginV=75'"
-        cmd=["ffmpeg","-y","-loop","1","-i",str(bg),"-i",str(audio),"-vf",vf,"-t",str(duration),
-             "-c:v","libx264","-preset","veryfast","-c:a","aac","-b:a","128k","-pix_fmt","yuv420p","-shortest","-movflags","+faststart",str(mp4)]
+        fc=f"[0:v][2:v]overlay=0:0:shortest=1,subtitles={srt}:force_style='FontName=DejaVu Sans,FontSize=25,PrimaryColour=&H00FFFFFF,OutlineColour=&H00100B21,BorderStyle=1,Outline=3,Shadow=1,Alignment=2,MarginL=90,MarginR=90,MarginV=75'[v]"
+        cmd=["ffmpeg","-y","-loop","1","-i",str(bg),"-i",str(audio),"-stream_loop","-1","-i",str(animation),
+             "-filter_complex",fc,"-map","[v]","-map","1:a","-t",str(duration),"-c:v","libx264","-preset","veryfast",
+             "-c:a","aac","-b:a","128k","-pix_fmt","yuv420p","-movflags","+faststart",str(mp4)]
     run(cmd)
     meta={"title":item["title"],"caption":item["caption"],"hashtags":item.get("hashtags",[]),
           "sources":item["sources"],"review_required":True,"video_file":mp4.name,
