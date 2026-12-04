@@ -145,8 +145,12 @@ def make_background(item, path):
     for line in lines[:3]:
         d.text((76,y),line,font=font(58,True),fill=(255,255,255),stroke_width=1)
         y+=76
-    d.rounded_rectangle((54,1570,1026,1825),radius=34,fill=(20,33,67),outline=(255,212,0),width=3)
-    d.text((82,1750),"@sohailahmadyt",font=font(30,True),fill=(255,212,0))
+    # Compact visual guide keeps the frame purposeful without clutter.
+    d.rounded_rectangle((76,1190,1004,1450),radius=30,fill=(20,33,67),outline=(255,212,0),width=3)
+    d.text((112,1230),"SEEDHI BAAT  •  SA TECH",font=font(34,True),fill=(255,212,0))
+    d.text((112,1305),"FACT CHECK  →  SAMJHO  →  ACTION",font=font(31,True),fill=(245,247,255))
+    d.rounded_rectangle((76,1710,1004,1830),radius=28,fill=(11,19,43),outline=(255,212,0),width=2)
+    d.text((112,1748),"@sohailahmadyt",font=font(32,True),fill=(255,212,0))
     im.save(path)
 
 def make_video(item,index):
@@ -166,7 +170,7 @@ def make_video(item,index):
     if desk.exists():
         vf=("crop=iw-110:ih-65:0:0,chromakey=0x00D000:0.18:0.08,"
             "scale=980:552:force_original_aspect_ratio=decrease")
-        fc=f"[1:v]{vf}[fg];[0:v][fg]overlay=(W-w)/2:570:shortest=1,subtitles={srt}:force_style='FontName=DejaVu Sans,FontSize=18,PrimaryColour=&H00FFFFFF,OutlineColour=&H00100B21,BorderStyle=1,Outline=3,Shadow=1,Alignment=2,MarginL=90,MarginR=90,MarginV=300'[v]"
+        fc=f"[1:v]{vf}[fg];[0:v][fg]overlay=(W-w)/2:570:shortest=1,subtitles={srt}:force_style='FontName=DejaVu Sans,FontSize=30,PrimaryColour=&H00FFFFFF,OutlineColour=&H00100B21,BorderStyle=1,Outline=3,Shadow=1,Alignment=2,MarginL=90,MarginR=90,MarginV=450'[v]"
         cmd=["ffmpeg","-y","-loop","1","-i",str(bg),"-stream_loop","-1","-i",str(desk),"-i",str(audio),
              "-filter_complex",fc,"-map","[v]","-map","2:a","-t",str(duration),"-c:v","libx264","-preset","veryfast",
              "-c:a","aac","-b:a","128k","-pix_fmt","yuv420p","-movflags","+faststart",str(mp4)]
