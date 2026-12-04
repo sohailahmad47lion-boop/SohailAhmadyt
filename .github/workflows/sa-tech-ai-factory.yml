@@ -1,6 +1,10 @@
 name: SA Tech AI Factory
 
 on:
+  push:
+    paths:
+      - 'sa-tech-ai-factory/factory.py'
+      - '.github/workflows/sa-tech-ai-factory.yml'
   workflow_dispatch:
   schedule:
     # 13:00 Pakistan time (UTC+5); scheduled runs may be delayed by GitHub.
@@ -11,6 +15,7 @@ permissions:
 
 jobs:
   generate:
+    if: github.event_name != 'push' || github.event.head_commit.message == 'TEMPORARY_TEMPLATE_TEST'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
