@@ -185,6 +185,7 @@ async def make_audio(segments, audio_path, ass_path):
         t=cursor
         for chunk,weight in zip(chunks,weights):
             span=duration*weight/total
+            # Pin each phrase in the upper grid, safely below the creator watermark.
             entries.append(f"Dialogue: 0,{ass_stamp(t)},{ass_stamp(t+span)},Caption,,0,0,0,,{{\\an8\\pos(360,320)\\fad(70,50)}}{chunk}")
             t+=span
         cursor+=duration
