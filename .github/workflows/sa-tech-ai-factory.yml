@@ -1,5 +1,5 @@
 name: SA Tech AI Factory
-# Daily video generation workflow.\n# Test latest Urdu TTS and subtitle layout.
+# Daily video generation workflow.\n# Test latest Urdu TTS, English-term handling and subtitle layout.
 
 on:
   push:
