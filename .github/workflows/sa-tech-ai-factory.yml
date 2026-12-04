@@ -16,10 +16,6 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Check preinstalled render tools
-        run: |
-          command -v ffmpeg
-          ffmpeg -version | head -n 1
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -28,7 +24,9 @@ jobs:
           cache-dependency-path: sa-tech-ai-factory/requirements.txt
       - name: Install Python packages
         working-directory: sa-tech-ai-factory
-        run: pip install -r requirements.txt
+        run: |
+          pip install -r requirements.txt
+          python -c "import imageio_ffmpeg; print('Bundled FFmpeg:', imageio_ffmpeg.get_ffmpeg_exe())"
       - name: Generate one daily video
         working-directory: sa-tech-ai-factory
         env:
