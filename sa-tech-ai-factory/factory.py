@@ -5,6 +5,7 @@ import edge_tts
 import imageio_ffmpeg
 from mutagen.mp3 import MP3
 from google import genai
+from google.genai import types
 
 ROOT = Path(__file__).parent
 OUT = ROOT / "output"
@@ -18,7 +19,13 @@ if not API_KEY:
 MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
 VOICE = os.environ.get("TTS_VOICE", "ur-PK-AsadNeural")
 RATE = os.environ.get("TTS_RATE", "+5%")
-client = genai.Client(api_key=API_KEY)
+client = genai.Client(
+    api_key=API_KEY,
+    http_options=types.HttpOptions(
+        timeout=30000,
+        retry_options=types.HttpRetryOptions(attempts=2, initial_delay=1.0, max_delay=4.0)
+    )
+)
 
 def fetch_private_presenter():
     token = os.environ.get("PRIVATE_ASSETS_TOKEN")
@@ -352,8 +359,7 @@ def main():
                 response = client.models.generate_content(model=model_name, contents=prompt,
                     config={"temperature":0.25, "response_mime_type":"application/json"})
             except Exception as exc:
-                feedback = str(exc)
-                print(f"Model {model_name} request attempt {attempt}/3 failed: {feedback}")
+                print(f"Model {model_name} request attempt {attempt}/3 failed: {exc}")
                 # Availability/quota/server errors move to the next configured model.
                 break
             try:
