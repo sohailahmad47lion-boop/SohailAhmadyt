@@ -17,7 +17,7 @@ if not API_KEY:
 
 MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
 VOICE = os.environ.get("TTS_VOICE", "ur-PK-AsadNeural")
-RATE = os.environ.get("TTS_RATE", "+0%")
+RATE = os.environ.get("TTS_RATE", "+5%")
 client = genai.Client(api_key=API_KEY)
 
 def fetch_private_presenter():
@@ -48,7 +48,7 @@ def fetch_private_presenter():
     download_request = urllib.request.Request(download_url, headers={"Authorization": f"Bearer {token}"})
     try:
         with urllib.request.urlopen(download_request, timeout=60) as response:
-            (ASSETS / "desk.mp4").write_bytes(response.read())
+            (ASSETS / "template.mp4").write_bytes(response.read())
     except Exception as exc:
         raise SystemExit(f"Could not download private presenter: {exc}")
     print(f"Private presenter downloaded: {chosen['name']} ({chosen.get('size', 0)} bytes)")
@@ -183,11 +183,11 @@ async def make_audio(segments, audio_path, ass_path):
     run(["ffmpeg","-y","-f","concat","-safe","0","-i",str(concat),"-c","copy",str(audio_path)])
     header="""[Script Info]
 ScriptType: v4.00+
-PlayResX: 1080
-PlayResY: 1920
+PlayResX: 720
+PlayResY: 1280
 [V4+ Styles]
 Format: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding
-Style: Caption,DejaVu Sans,40,&H00FFFFFF,&H0000D4FF,&H00100B21,&H90000000,-1,0,1,2,3,2,90,90,180,1
+Style: Caption,DejaVu Sans,42,&H0000D4FF,&H0000D4FF,&H00100B21,&H90000000,-1,0,1,3,2,8,35,35,220,1
 [Events]
 Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text
 """
@@ -297,35 +297,29 @@ def make_background(item, path):
 
 def make_video(item,index):
     slug=re.sub(r"[^a-z0-9]+","-",item["title"].lower()).strip("-")[:40] or f"video-{index}"
-    audio=OUT/f"{index}-{slug}.mp3"; srt=OUT/f"{index}-{slug}.ass"
-    bg=OUT/f"{index}-{slug}-bg.png"; mp4=OUT/f"{index}-{slug}.mp4"
+    audio=OUT/f"{index}-{slug}.mp3"; ass=OUT/f"{index}-{slug}.ass"; mp4=OUT/f"{index}-{slug}.mp4"
     segments=item.get("segments",[])
     if not 8 <= len(segments) <= 10: raise ValueError("Expected 8-10 aligned Roman Urdu/Urdu subtitle segments.")
     for seg in segments:
         if not seg.get("roman") or not seg.get("urdu"): raise ValueError("A segment is missing Roman Urdu or Urdu script.")
-    duration,_=asyncio.run(make_audio(segments,audio,srt))
-    make_background(item,bg)
-
-    # Use the supplied desk presenter when uploaded. Crop the lower/right edge to exclude
-    # the Runway mark while keeping the character in frame, then chroma-key green.
-    desk=ASSETS/"desk.mp4"
-    if desk.exists():
-        vf=("crop=iw-110:ih-65:0:0,chromakey=0x00D000:0.18:0.08,"
-            "scale=980:552:force_original_aspect_ratio=decrease")
-        fc=(f"[1:v]{vf}[fg];[0:v][fg]overlay=(W-w)/2:570:shortest=1,"
-            f"subtitles={srt}:force_style='FontName=DejaVu Sans,FontSize=40,Bold=1,PrimaryColour=&H00FFFFFF,OutlineColour=&H00100B21,BorderStyle=1,Outline=2,Shadow=3,Alignment=2,MarginL=90,MarginR=90,MarginV=180'[v]")
-        cmd=["ffmpeg","-y","-loop","1","-i",str(bg),"-stream_loop","-1","-i",str(desk),"-i",str(audio),
-             "-filter_complex",fc,"-map","[v]","-map","2:a","-t",str(duration),
-             "-c:v","libx264","-preset","veryfast","-c:a","aac","-b:a","128k","-pix_fmt","yuv420p","-movflags","+faststart",str(mp4)]
-    else:
-        fc=f"subtitles={srt}:force_style='FontName=DejaVu Sans,FontSize=30,PrimaryColour=&H00FFFFFF,OutlineColour=&H00100B21,BorderStyle=1,Outline=3,Shadow=1,Alignment=2,MarginL=90,MarginR=90,MarginV=130'[v]"
-        cmd=["ffmpeg","-y","-loop","1","-i",str(bg),"-i",str(audio),
-             "-filter_complex",fc,"-map","[v]","-map","1:a","-t",str(duration),"-c:v","libx264","-preset","veryfast",
-             "-c:a","aac","-b:a","128k","-pix_fmt","yuv420p","-movflags","+faststart",str(mp4)]
-    run(cmd)
+    duration,_=asyncio.run(make_audio(segments,audio,ass))
+    template=ASSETS/"template.mp4"
+    if not template.exists():
+        raise SystemExit("Missing template.mp4. Upload sa-tech-template.mp4 to the private assets repository root.")
+    # User-provided 720x1280 animated studio clip is the full-screen base.
+    # Its source audio is silent; only generated Urdu TTS is mapped.
+    style=("FontName=DejaVu Sans,FontSize=42,Bold=1,"
+           "PrimaryColour=&H0000D4FF,OutlineColour=&H00100B21,"
+           "BorderStyle=1,Outline=3,Shadow=2,Alignment=8,"
+           "MarginL=35,MarginR=35,MarginV=220")
+    vf=f"subtitles={ass}:force_style='{style}'"
+    run(["ffmpeg","-y","-stream_loop","-1","-i",str(template),"-i",str(audio),
+         "-vf",vf,"-map","0:v:0","-map","1:a:0","-t",str(duration),
+         "-c:v","libx264","-preset","veryfast","-crf","23",
+         "-c:a","aac","-b:a","128k","-pix_fmt","yuv420p","-movflags","+faststart",str(mp4)])
     meta={"title":item["title"],"caption":item["caption"],"hashtags":item.get("hashtags",[]),
           "sources":item["sources"],"review_required":True,"video_file":mp4.name,
-          "voice":VOICE,"rate":RATE,"presenter_clip_used":desk.exists()}
+          "voice":VOICE,"rate":RATE,"presenter_template":"user-provided 720x1280 animated studio clip"}
     (OUT/f"{index}-{slug}.json").write_text(json.dumps(meta,ensure_ascii=False,indent=2),encoding="utf-8")
     print(f"Created {mp4}")
 
