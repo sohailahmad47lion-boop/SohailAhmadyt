@@ -37,7 +37,7 @@ def fetch_private_presenter():
             files = json.loads(response.read().decode("utf-8"))
     except Exception as exc:
         raise SystemExit(f"Could not list private presenter repository: {exc}")
-    mp4s = [item for item in files if item.get("type") == "file" and item.get("name", "").lower().endswith(".mp4")]
+    mp4s = [item for item in files if item.get("type") == "file" and item.get("name", "").lower().endswith((".mp4", ".mov"))]
     matches = [item for item in mp4s if item.get("name") == filename] if filename else mp4s[:1]
     if not matches:
         raise SystemExit(f"Presenter MP4 not found in private repository: {filename or '(no MP4 files)'}")
