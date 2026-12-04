@@ -128,26 +128,33 @@ def font(size, bold=False):
             return ImageFont.truetype(p, size)
     return ImageFont.load_default()
 
-def wrap_caption(text, max_width=620, size=40):
-    """Wrap caption phrases into at most two centered lines inside the 720px frame."""
+def wrap_caption(text, max_width=600, size=40):
+    """Fit each subtitle phrase into two balanced lines within the 720px frame."""
     face = font(size, True)
+    draw = ImageDraw.Draw(Image.new("RGB", (1, 1)))
     words = text.split()
     lines, current = [], ""
     for word in words:
         candidate = f"{current} {word}".strip()
-        if current and ImageDraw.Draw(Image.new("RGB", (1, 1))).textlength(candidate, font=face) > max_width:
+        if current and draw.textlength(candidate, font=face) > max_width:
             lines.append(current)
             current = word
         else:
             current = candidate
     if current:
         lines.append(current)
-    # Keep captions readable; if a phrase is unusually long, split it evenly by words.
     if len(lines) > 2:
-        words_per_line = (len(words) + 1) // 2
-        lines = [" ".join(words[:words_per_line]), " ".join(words[words_per_line:])]
-    return r"\N".join(lines[:2])
-
+        best = None
+        for split in range(1, len(words)):
+            left, right = " ".join(words[:split]), " ".join(words[split:])
+            score = max(draw.textlength(left, font=face), draw.textlength(right, font=face))
+            if best is None or score < best[0]:
+                best = (score, left, right)
+        _, left, right = best
+        if max(draw.textlength(left, font=face), draw.textlength(right, font=face)) > max_width:
+            return r"{\\fs36}" + left + r"\\N" + right
+        return left + r"\\N" + right
+    return r"\\N".join(lines)
 
 def stamp(sec):
     ms = int(sec * 1000)
@@ -174,7 +181,11 @@ def prepare_urdu_tts(text):
         "Bluetooth": "بلوٹوتھ", "Location": "لوکیشن", "Permission": "پرمیشن",
         "Backup": "بیک اپ", "Screenshot": "اسکرین شاٹ", "Download": "ڈاؤن لوڈ",
         "Upload": "اپ لوڈ", "AI": "اے آئی", "ChatGPT": "چیٹ جی پی ٹی",
-        "Google": "گوگل", "Facebook": "فیس بک"
+        "Google": "گوگل", "Facebook": "فیس بک",
+        "phishing": "فشنگ", "scam": "اسکیم", "sensitive": "حساس",
+        "login": "لاگ اِن", "hotspot": "ہاٹ اسپاٹ", "avoid": "پرہیز",
+        "trusted": "قابلِ اعتماد", "VPN": "وی پی این", "tunnel": "ٹنل",
+        "enable": "فعال", "privacy": "پرائیویسی", "secure": "محفوظ"
     }
     for source in sorted(replacements, key=len, reverse=True):
         text = re.sub(r"(?<![A-Za-z])" + re.escape(source) + r"(?![A-Za-z])",
