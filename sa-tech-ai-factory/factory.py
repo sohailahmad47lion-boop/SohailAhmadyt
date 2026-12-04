@@ -273,83 +273,6 @@ def make_background(item, path):
     im.save(path)
     return kind
 
-def visual_kind(text):
-    t=text.lower()
-    if any(k in t for k in ["wi-fi","wifi","internet","network","router","broadband"]): return "WIFI"
-    if any(k in t for k in ["password","privacy","security","hack","phishing","scam","fraud","otp"]): return "SHIELD"
-    if any(k in t for k in ["battery","charging","charger","power"]): return "BATTERY"
-    if any(k in t for k in ["sim","balance","package","telecom","jazz","zong","ufone","telenor"]): return "SIM"
-    if any(k in t for k in ["iphone","android","mobile","phone","smartphone"]): return "PHONE"
-    if any(k in t for k in ["ai","artificial intelligence","chatgpt"]): return "AI"
-    if any(k in t for k in ["laptop","pc","computer","windows"]): return "LAPTOP"
-    if any(k in t for k in ["whatsapp","instagram","tiktok","youtube","facebook","app"]): return "APP"
-    return "TECH"
-
-def make_animated_graphic(path, segments, timings):
-    frames, frame_durations = [], []
-    names={"WIFI":"CONNECTIVITY","SHIELD":"DIGITAL SAFETY","BATTERY":"PHONE CARE",
-           "SIM":"MOBILE NETWORK","PHONE":"SMARTPHONE GUIDE","AI":"AI TOOLKIT",
-           "LAPTOP":"COMPUTER TIPS","APP":"APP GUIDE","TECH":"TECH EXPLAINED"}
-    labels={"WIFI":["Router","Phone","Laptop"],"SHIELD":["Protect account","Check access","Avoid risky links"],
-            "BATTERY":["Battery health","Charging","Power settings"],"SIM":["SIM settings","Network","Account control"],
-            "PHONE":["Phone settings","Useful features","Quick checks"],"AI":["Prompt","AI result","Verify facts"],
-            "LAPTOP":["System settings","Performance","Updates"],"APP":["App settings","Privacy","Smart usage"],
-            "TECH":["Understand","Check facts","Take action"]}
-    for seg,(begin,finish) in zip(segments,timings):
-        kind=visual_kind(seg["roman"])
-        for frame in range(8):
-            layer=Image.new("RGBA",(1080,1920),(0,0,0,0))
-            d=ImageDraw.Draw(layer)
-            yellow=(255,212,0); white=(255,255,255); navy=(18,31,65)
-            d.rounded_rectangle((76,1190,1004,1580),radius=34,fill=navy,outline=yellow,width=4)
-            d.text((120,1230),names[kind],font=font(30,True),fill=yellow)
-            cx,cy=270,1400
-            pulse=frame%8
-            radius=92+pulse*4
-            d.ellipse((cx-radius,cy-radius,cx+radius,cy+radius),outline=(255,212,0,220-pulse*12),width=6)
-            if kind=="WIFI":
-                d.arc((cx-95,cy-90,cx+95,cy+105),205,335,fill=yellow,width=12)
-                d.arc((cx-60,cy-50,cx+60,cy+85),205,335,fill=white,width=9)
-                d.ellipse((cx-12,cy+40,cx+12,cy+64),fill=yellow)
-                d.rounded_rectangle((cx-115,cy+75,cx+115,cy+130),radius=12,outline=white,width=5)
-            elif kind=="SHIELD":
-                pts=[(cx,cy-105),(cx+88,cy-62),(cx+72,cy+48),(cx,cy+105),(cx-72,cy+48),(cx-88,cy-62)]
-                d.polygon(pts,outline=yellow,fill=(28,49,90))
-                d.line((cx-42,cy,cx-8,cy+35,cx+48,cy-38),fill=white,width=12)
-            elif kind=="BATTERY":
-                d.rounded_rectangle((cx-105,cy-55,cx+100,cy+55),radius=16,outline=white,width=8)
-                d.rectangle((cx+100,cy-20,cx+120,cy+20),fill=white)
-                d.rounded_rectangle((cx-85,cy-35,cx-85+35+pulse*13,cy+35),radius=8,fill=yellow)
-            elif kind=="SIM":
-                pts=[(cx-70,cy-100),(cx+30,cy-100),(cx+75,cy-55),(cx+75,cy+100),(cx-70,cy+100)]
-                d.polygon(pts,outline=yellow,fill=(28,49,90))
-                d.rectangle((cx-30,cy-35,cx+40,cy+55),outline=white,width=6)
-            elif kind=="PHONE":
-                d.rounded_rectangle((cx-65,cy-115,cx+65,cy+115),radius=20,outline=white,width=8)
-                d.rounded_rectangle((cx-45,cy-80,cx+45,cy+75),radius=8,outline=yellow,width=4)
-            elif kind=="LAPTOP":
-                d.rounded_rectangle((cx-100,cy-90,cx+100,cy+55),radius=10,outline=white,width=8)
-                d.polygon([(cx-130,cy+70),(cx+130,cy+70),(cx+100,cy+95),(cx-100,cy+95)],fill=yellow)
-            elif kind=="APP":
-                for ox,oy in [(-42,-42),(42,-42),(-42,42),(42,42)]:
-                    d.rounded_rectangle((cx+ox-30,cy+oy-30,cx+ox+30,cy+oy+30),radius=12,fill=yellow)
-            elif kind=="AI":
-                d.ellipse((cx-85,cy-85,cx+85,cy+85),outline=yellow,width=9)
-                d.text((cx-38,cy-42),"AI",font=font(68,True),fill=white)
-            else:
-                d.text((cx-65,cy-25),"TECH",font=font(40,True),fill=white)
-            for j,label in enumerate(labels[kind]):
-                yy=1320+j*78
-                d.rounded_rectangle((470,yy,940,yy+58),radius=16,fill=(28,49,90))
-                d.ellipse((492,yy+19,512,yy+39),fill=yellow)
-                d.text((532,yy+11),label,font=font(25,True),fill=white)
-            scan_x=470+int(frame/7*420)
-            d.rounded_rectangle((scan_x,1318,scan_x+7,1558),radius=3,fill=(255,212,0,125))
-            frames.append(layer)
-            frame_durations.append(max(80,int((finish-begin)*1000/8)))
-    frames[0].save(path,save_all=True,append_images=frames[1:],duration=frame_durations,
-                   loop=0,disposal=2,transparency=0)
-
 def make_video(item,index):
     slug=re.sub(r"[^a-z0-9]+","-",item["title"].lower()).strip("-")[:40] or f"video-{index}"
     audio=OUT/f"{index}-{slug}.mp3"; srt=OUT/f"{index}-{slug}.ass"
@@ -360,8 +283,6 @@ def make_video(item,index):
         if not seg.get("roman") or not seg.get("urdu"): raise ValueError("A segment is missing Roman Urdu or Urdu script.")
     duration,timings=asyncio.run(make_audio(segments,audio,srt))
     make_background(item,bg)
-    animation=OUT/f"{index}-{slug}-motion.gif"
-    make_animated_graphic(animation,segments,timings)
 
     # Use the supplied desk presenter when uploaded. Crop the lower/right edge to exclude
     # the Runway mark while keeping the character in frame, then chroma-key green.
@@ -369,16 +290,15 @@ def make_video(item,index):
     if desk.exists():
         vf=("crop=iw-110:ih-65:0:0,chromakey=0x00D000:0.18:0.08,"
             "scale=980:552:force_original_aspect_ratio=decrease")
-        fc=(f"[1:v]{vf}[fg];[0:v][fg]overlay=(W-w)/2:570:shortest=1[base];"
-            f"[3:v]format=rgba[anim];[base][anim]overlay=0:0:shortest=1,"
+        fc=(f"[1:v]{vf}[fg];[0:v][fg]overlay=(W-w)/2:570:shortest=1,"
             f"subtitles={srt}:force_style='FontName=DejaVu Sans,FontSize=30,Bold=1,PrimaryColour=&H00FFFFFF,OutlineColour=&H00100B21,BorderStyle=1,Outline=2,Shadow=3,Alignment=2,MarginL=90,MarginR=90,MarginV=130'[v]")
         cmd=["ffmpeg","-y","-loop","1","-i",str(bg),"-stream_loop","-1","-i",str(desk),"-i",str(audio),
-             "-stream_loop","-1","-i",str(animation),"-filter_complex",fc,"-map","[v]","-map","2:a","-t",str(duration),
+             "-filter_complex",fc,"-map","[v]","-map","2:a","-t",str(duration),
              "-c:v","libx264","-preset","veryfast","-c:a","aac","-b:a","128k","-pix_fmt","yuv420p","-movflags","+faststart",str(mp4)]
     else:
         vf=f"subtitles={srt}:force_style='FontName=DejaVu Sans,FontSize=30,Bold=1,PrimaryColour=&H00FFFFFF,OutlineColour=&H00100B21,BorderStyle=1,Outline=2,Shadow=3,Alignment=2,MarginL=90,MarginR=90,MarginV=130'"
-        fc=f"[0:v][2:v]overlay=0:0:shortest=1,subtitles={srt}:force_style='FontName=DejaVu Sans,FontSize=30,PrimaryColour=&H00FFFFFF,OutlineColour=&H00100B21,BorderStyle=1,Outline=3,Shadow=1,Alignment=2,MarginL=90,MarginR=90,MarginV=130'[v]"
-        cmd=["ffmpeg","-y","-loop","1","-i",str(bg),"-i",str(audio),"-stream_loop","-1","-i",str(animation),
+        fc=f"subtitles={srt}:force_style='FontName=DejaVu Sans,FontSize=30,PrimaryColour=&H00FFFFFF,OutlineColour=&H00100B21,BorderStyle=1,Outline=3,Shadow=1,Alignment=2,MarginL=90,MarginR=90,MarginV=130'[v]"
+        cmd=["ffmpeg","-y","-loop","1","-i",str(bg),"-i",str(audio),
              "-filter_complex",fc,"-map","[v]","-map","1:a","-t",str(duration),"-c:v","libx264","-preset","veryfast",
              "-c:a","aac","-b:a","128k","-pix_fmt","yuv420p","-movflags","+faststart",str(mp4)]
     run(cmd)
