@@ -146,7 +146,7 @@ async def make_audio(segments, audio_path, ass_path):
             t+=span
         cursor+=duration
     concat=OUT/"concat.txt"
-    concat.write_text("".join(f"file '{p.resolve()}'\\n" for p in pieces),encoding="utf-8")
+    concat.write_text("\n".join(f"file '{p.resolve()}'" for p in pieces)+"\n",encoding="utf-8")
     run(["ffmpeg","-y","-f","concat","-safe","0","-i",str(concat),"-c","copy",str(audio_path)])
     header="""[Script Info]
 ScriptType: v4.00+
@@ -158,7 +158,7 @@ Style: Caption,DejaVu Sans,25,&H00FFFFFF,&H0000D4FF,&H00100B21,&H90000000,-1,0,1
 [Events]
 Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text
 """
-    ass_path.write_text(header+"\\n".join(entries)+"\\n",encoding="utf-8")
+    ass_path.write_text(header+"\n".join(entries)+"\n",encoding="utf-8")
     return cursor,timings
 
 def make_background(item, path):
