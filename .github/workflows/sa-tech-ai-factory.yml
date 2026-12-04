@@ -38,7 +38,7 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           PRIVATE_ASSETS_TOKEN: ${{ secrets.PRIVATE_ASSETS_TOKEN }}
           PRIVATE_ASSETS_REPO: sohailahmad47lion-boop/SA-Tech-Private-Assets
-          PRIVATE_PRESENTER_FILE: copy_EC449662-31D1-4C0C-A884-4A1D050084B0.mov
+          PRIVATE_PRESENTER_FILE: sa-tech-template.mp4
           GEMINI_MODEL: gemini-3.5-flash-lite
           TTS_VOICE: ur-PK-AsadNeural
           TTS_RATE: +5%
