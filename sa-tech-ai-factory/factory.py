@@ -376,8 +376,8 @@ def make_video(item,index):
              "-stream_loop","-1","-i",str(animation),"-filter_complex",fc,"-map","[v]","-map","2:a","-t",str(duration),
              "-c:v","libx264","-preset","veryfast","-c:a","aac","-b:a","128k","-pix_fmt","yuv420p","-movflags","+faststart",str(mp4)]
     else:
-        vf=f"subtitles={srt}:force_style='FontName=DejaVu Sans,FontSize=25,Bold=1,PrimaryColour=&H00FFFFFF,OutlineColour=&H00100B21,BorderStyle=1,Outline=2,Shadow=3,Alignment=2,MarginL=90,MarginR=90,MarginV=130'"
-        fc=f"[0:v][2:v]overlay=0:0:shortest=1,subtitles={srt}:force_style='FontName=DejaVu Sans,FontSize=25,PrimaryColour=&H00FFFFFF,OutlineColour=&H00100B21,BorderStyle=1,Outline=3,Shadow=1,Alignment=2,MarginL=90,MarginR=90,MarginV=75'[v]"
+        vf=f"subtitles={srt}:force_style='FontName=DejaVu Sans,FontSize=30,Bold=1,PrimaryColour=&H00FFFFFF,OutlineColour=&H00100B21,BorderStyle=1,Outline=2,Shadow=3,Alignment=2,MarginL=90,MarginR=90,MarginV=130'"
+        fc=f"[0:v][2:v]overlay=0:0:shortest=1,subtitles={srt}:force_style='FontName=DejaVu Sans,FontSize=30,PrimaryColour=&H00FFFFFF,OutlineColour=&H00100B21,BorderStyle=1,Outline=3,Shadow=1,Alignment=2,MarginL=90,MarginR=90,MarginV=130'[v]"
         cmd=["ffmpeg","-y","-loop","1","-i",str(bg),"-i",str(audio),"-stream_loop","-1","-i",str(animation),
              "-filter_complex",fc,"-map","[v]","-map","1:a","-t",str(duration),"-c:v","libx264","-preset","veryfast",
              "-c:a","aac","-b:a","128k","-pix_fmt","yuv420p","-movflags","+faststart",str(mp4)]
