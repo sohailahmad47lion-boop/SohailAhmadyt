@@ -187,6 +187,7 @@ async def make_audio(segments, audio_path, ass_path):
         cursor+=duration
     concat=OUT/"concat.txt"
     concat.write_text("\n".join(f"file '{p.resolve()}'" for p in pieces)+"\n",encoding="utf-8")
+    # Mild low/high presence EQ, compression and loudness normalization for clearer, fuller speech.
     run(["ffmpeg","-y","-f","concat","-safe","0","-i",str(concat),"-af",
          "highpass=f=75,equalizer=f=120:t=q:w=1:g=1.5,equalizer=f=3200:t=q:w=1:g=1.8,acompressor=threshold=-18dB:ratio=2:attack=15:release=180,loudnorm=I=-16:TP=-1.5:LRA=11",
          "-c:a","libmp3lame","-b:a","160k",str(audio_path)])
