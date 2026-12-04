@@ -1,11 +1,11 @@
 # SA Tech AI Factory
 
-Free-first starter for generating two Roman Urdu technology-awareness short videos per run.
+Free-first starter for generating one Roman Urdu technology-awareness short video per day.
 
 ## Current implementation
-- Gemini API generates two structured short-video scripts and proposed source URLs.
+- Gemini API generates one structured short-video script and proposed source URLs.
 - Microsoft Edge online TTS via `edge-tts` generates Urdu voice.
-- Pillow + FFmpeg render vertical videos with Roman Urdu subtitles.
+- Pillow + FFmpeg render vertical videos with larger Roman Urdu subtitles, a compact visual guide, and tighter Urdu TTS pacing.
 - GitHub Actions runs daily and uploads MP4 + JSON metadata as artifacts.
 - Artifacts are retained for 1 day; intermediate voice, subtitle, image and render files are not uploaded.
 - The anime presenter is fetched at runtime from the separate private repository `sohailahmad47lion-boop/SA-Tech-Private-Assets`.
