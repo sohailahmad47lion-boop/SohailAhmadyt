@@ -80,7 +80,7 @@ Create exactly ONE excellent short-video concept. The channel covers the FULL te
 - gadgets, accessories, troubleshooting, settings, tech myths, new developments
 Choose topics useful to ordinary Urdu/Hindi-speaking people across South Asia and the diaspora. Avoid being Pakistan-only unless the topic is specifically local; clearly label country-specific rules, prices, codes, laws and services.
 
-Language: natural, simple Roman Urdu understood by Hindi/Urdu speakers. Keep technology/app terms in English letters in Roman subtitles. In the Urdu TTS field, write genuinely natural, conversational Pakistani Urdu in Urdu script. Do not mechanically transliterate every English word: use natural Urdu equivalents where they sound clearer (for example "آسانی سے" instead of "ایزیلی", "استعمال کریں" instead of "یوز کریں", "فعال کریں" instead of "اینیبل کریں"). Keep only familiar tech names/terms in Urdu phonetic spelling where that is how Urdu speakers naturally say them. Roman subtitle words MUST have correct spaces; never join words such as "bilkul secure" into "bilkulsecure". Example: roman="Apni Wi-Fi setting check karo." and urdu="اپنی وائی فائی سیٹنگ چیک کرو۔" No music. No sexualized imagery, no girls/women's faces or unrelated people. Use the supplied animated studio template as the full-screen background. Show only large yellow Roman Urdu caption phrases in its empty upper grid area; do not add extra graphic panels, icons, music, or a second presenter.
+Language: natural, simple Roman Urdu understood by Hindi/Urdu speakers. Keep technology/app terms in English letters in Roman subtitles. In the Urdu TTS field, write genuinely natural, conversational Urdu in Urdu script, but KEEP common English technology words in English letters exactly as English (for example Setting, Mobile, Sensitive, Wi-Fi, Network, Game, App, Password, Update, Account, VPN, Browser, Login). Do not transliterate these English terms into Urdu script and do not replace them with Urdu equivalents. Use natural Urdu grammar around them. The voice should sound clear and conversational for audiences across Pakistan, India, Bangladesh, Nepal and Urdu/Hindi-speaking diaspora. Roman subtitles must retain the same English technical terms in English letters. Roman subtitle words MUST have correct spaces; never join words such as "bilkul secure" into "bilkulsecure". Example: roman="Apni Wi-Fi setting check karo." and urdu="اپنی وائی فائی سیٹنگ چیک کرو۔" No music. No sexualized imagery, no girls/women's faces or unrelated people. Use the supplied animated studio template as the full-screen background. Show only large yellow Roman Urdu caption phrases in its empty upper grid area; do not add extra graphic panels, icons, music, or a second presenter.
 
 Truth and ethics:
 - The goal is truthful, responsible, useful content. Never claim "100% verified" unless the evidence supports it.
@@ -129,32 +129,23 @@ def font(size, bold=False):
     return ImageFont.load_default()
 
 def wrap_caption(text, max_width=600, size=40):
-    """Fit each subtitle phrase into two balanced lines within the 720px frame."""
+    """Render every subtitle phrase in at most two balanced lines."""
     face = font(size, True)
     draw = ImageDraw.Draw(Image.new("RGB", (1, 1)))
     words = text.split()
-    lines, current = [], ""
-    for word in words:
-        candidate = f"{current} {word}".strip()
-        if current and draw.textlength(candidate, font=face) > max_width:
-            lines.append(current)
-            current = word
-        else:
-            current = candidate
-    if current:
-        lines.append(current)
-    if len(lines) > 2:
-        best = None
-        for split in range(1, len(words)):
-            left, right = " ".join(words[:split]), " ".join(words[split:])
-            score = max(draw.textlength(left, font=face), draw.textlength(right, font=face))
-            if best is None or score < best[0]:
-                best = (score, left, right)
-        _, left, right = best
-        if max(draw.textlength(left, font=face), draw.textlength(right, font=face)) > max_width:
-            return r"{\\fs36}" + left + r"\\N" + right
-        return left + r"\\N" + right
-    return r"\\N".join(lines)
+    if not words:
+        return ""
+    candidates = []
+    for split in range(1, len(words)):
+        left, right = " ".join(words[:split]), " ".join(words[split:])
+        width = max(draw.textlength(left, font=face), draw.textlength(right, font=face))
+        candidates.append((width, left, right))
+    if not candidates:
+        return words[0]
+    width, left, right = min(candidates, key=lambda item: item[0])
+    if width > max_width:
+        return r"{\fs34}" + left + r"\N" + right
+    return left + r"\N" + right
 
 def stamp(sec):
     ms = int(sec * 1000)
@@ -167,29 +158,8 @@ def ass_stamp(sec):
     return f"{h}:{m:02}:{s:02}.{cs:02}"
 
 def prepare_urdu_tts(text):
-    # Pronunciation-only conversion: Roman subtitles are not changed.
-    replacements = {
-        "Wi-Fi": "وائی فائی", "wifi": "وائی فائی", "Setting": "سیٹنگ",
-        "Settings": "سیٹنگز", "Network": "نیٹ ورک", "Mobile": "موبائل",
-        "Internet": "انٹرنیٹ", "Phone": "فون", "Battery": "بیٹری",
-        "Update": "اپڈیٹ", "App": "ایپ", "Apps": "ایپس",
-        "Account": "اکاؤنٹ", "Password": "پاس ورڈ", "Privacy": "پرائیویسی",
-        "Security": "سیکیورٹی", "WhatsApp": "واٹس ایپ", "Instagram": "انسٹاگرام",
-        "TikTok": "ٹک ٹاک", "YouTube": "یوٹیوب", "Android": "اینڈرائیڈ",
-        "iPhone": "آئی فون", "Laptop": "لیپ ٹاپ", "Browser": "براؤزر",
-        "Link": "لنک", "Data": "ڈیٹا", "Storage": "اسٹوریج",
-        "Bluetooth": "بلوٹوتھ", "Location": "لوکیشن", "Permission": "پرمیشن",
-        "Backup": "بیک اپ", "Screenshot": "اسکرین شاٹ", "Download": "ڈاؤن لوڈ",
-        "Upload": "اپ لوڈ", "AI": "اے آئی", "ChatGPT": "چیٹ جی پی ٹی",
-        "Google": "گوگل", "Facebook": "فیس بک",
-        "phishing": "فشنگ", "scam": "اسکیم", "sensitive": "حساس",
-        "login": "لاگ اِن", "hotspot": "ہاٹ اسپاٹ", "avoid": "پرہیز",
-        "trusted": "قابلِ اعتماد", "VPN": "وی پی این", "tunnel": "ٹنل",
-        "enable": "فعال", "privacy": "پرائیویسی", "secure": "محفوظ"
-    }
-    for source in sorted(replacements, key=len, reverse=True):
-        text = re.sub(r"(?<![A-Za-z])" + re.escape(source) + r"(?![A-Za-z])",
-                      replacements[source], text, flags=re.IGNORECASE)
+    # Keep English tech terms in Latin script inside natural Urdu sentences.
+    # Do not phoneticize English words: the Urdu TTS receives the mixed-script text.
     return text
 
 
@@ -241,7 +211,7 @@ async def make_audio(segments, audio_path, ass_path):
         for chunk,weight in zip(chunks,weights):
             span=duration*weight/total
             # Pin each phrase in the upper grid, safely below the creator watermark.
-            safe_chunk = wrap_caption(chunk).replace("{", r"\\{").replace("}", r"\\}")
+            safe_chunk = wrap_caption(chunk)
             entries.append(f"Dialogue: 0,{ass_stamp(t)},{ass_stamp(t+span)},Caption,,0,0,0,,{{\\an8\\pos(360,320)\\fad(70,50)}}{safe_chunk}")
             t+=span
         cursor+=duration
