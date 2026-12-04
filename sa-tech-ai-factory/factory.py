@@ -128,6 +128,27 @@ def font(size, bold=False):
             return ImageFont.truetype(p, size)
     return ImageFont.load_default()
 
+def wrap_caption(text, max_width=620, size=40):
+    """Wrap caption phrases into at most two centered lines inside the 720px frame."""
+    face = font(size, True)
+    words = text.split()
+    lines, current = [], ""
+    for word in words:
+        candidate = f"{current} {word}".strip()
+        if current and ImageDraw.Draw(Image.new("RGB", (1, 1))).textlength(candidate, font=face) > max_width:
+            lines.append(current)
+            current = word
+        else:
+            current = candidate
+    if current:
+        lines.append(current)
+    # Keep captions readable; if a phrase is unusually long, split it evenly by words.
+    if len(lines) > 2:
+        words_per_line = (len(words) + 1) // 2
+        lines = [" ".join(words[:words_per_line]), " ".join(words[words_per_line:])]
+    return r"\N".join(lines[:2])
+
+
 def stamp(sec):
     ms = int(sec * 1000)
     h, r = divmod(ms, 3600000); m, r = divmod(r, 60000); s, ms = divmod(r, 1000)
@@ -166,7 +187,23 @@ async def make_audio(segments, audio_path, ass_path):
     for i, seg in enumerate(segments, 1):
         raw = OUT / f"tts_raw_{i}.mp3"
         part = OUT / f"tts_part_{i}.mp3"
-        await edge_tts.Communicate(prepare_urdu_tts(seg["urdu"]), VOICE, rate=RATE).save(str(raw))
+        # Retry transient TTS/network failures without abandoning the whole daily run.
+        last_tts_error = None
+        for tts_attempt in range(1, 4):
+            try:
+                await edge_tts.Communicate(prepare_urdu_tts(seg["urdu"]), VOICE, rate=RATE).save(str(raw))
+                if raw.exists() and raw.stat().st_size > 1000:
+                    last_tts_error = None
+                    break
+                raise RuntimeError("TTS returned an empty or incomplete audio file.")
+            except Exception as exc:
+                last_tts_error = exc
+                raw.unlink(missing_ok=True)
+                print(f"TTS segment {i} attempt {tts_attempt}/3 failed: {exc}")
+                if tts_attempt < 3:
+                    await asyncio.sleep(2 * tts_attempt)
+        if last_tts_error is not None:
+            raise RuntimeError(f"TTS failed for segment {i} after 3 attempts: {last_tts_error}")
         run(["ffmpeg","-y","-i",str(raw),"-af",
              "silenceremove=start_periods=1:start_duration=0.08:start_threshold=-42dB:stop_periods=-1:stop_duration=0.10:stop_threshold=-42dB",
              "-c:a","libmp3lame","-q:a","3",str(part)])
@@ -193,7 +230,8 @@ async def make_audio(segments, audio_path, ass_path):
         for chunk,weight in zip(chunks,weights):
             span=duration*weight/total
             # Pin each phrase in the upper grid, safely below the creator watermark.
-            entries.append(f"Dialogue: 0,{ass_stamp(t)},{ass_stamp(t+span)},Caption,,0,0,0,,{{\\an8\\pos(360,320)\\fad(70,50)}}{chunk}")
+            safe_chunk = wrap_caption(chunk).replace("{", r"\\{").replace("}", r"\\}")
+            entries.append(f"Dialogue: 0,{ass_stamp(t)},{ass_stamp(t+span)},Caption,,0,0,0,,{{\\an8\\pos(360,320)\\fad(70,50)}}{safe_chunk}")
             t+=span
         cursor+=duration
     concat=OUT/"concat.txt"
@@ -372,8 +410,15 @@ def main():
                     raise ValueError(f"Returned {len(segments) if isinstance(segments,list) else 'invalid'} segments; exactly 8-10 required.")
                 if any(not isinstance(s,dict) or not s.get("roman") or not s.get("urdu") for s in segments):
                     raise ValueError("Every segment must contain non-empty roman and urdu text.")
-                if not candidate[0].get("title") or not candidate[0].get("caption") or not candidate[0].get("sources"):
-                    raise ValueError("Missing title, caption, or sources.")
+                if not candidate[0].get("title") or not candidate[0].get("caption"):
+                    raise ValueError("Missing title or caption.")
+                sources = candidate[0].get("sources")
+                if not isinstance(sources, list) or not 2 <= len(sources) <= 4:
+                    raise ValueError("Provide 2-4 source URLs for factual verification.")
+                if any(not isinstance(url, str) or not re.match(r"^https://", url.strip(), re.I) for url in sources):
+                    raise ValueError("Every source must be a complete HTTPS URL.")
+                if any(len(s.get("roman", "").split()) < 2 or len(s.get("urdu", "").strip()) < 3 for s in segments):
+                    raise ValueError("A segment is too short or incomplete; rewrite it naturally.")
                 videos = candidate
                 break
             except Exception as exc:
