@@ -17,7 +17,7 @@ if not API_KEY:
 
 MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
 VOICE = os.environ.get("TTS_VOICE", "ur-PK-AsadNeural")
-RATE = os.environ.get("TTS_RATE", "+20%")
+RATE = os.environ.get("TTS_RATE", "+0%")
 client = genai.Client(api_key=API_KEY)
 
 def fetch_private_presenter():
@@ -66,7 +66,7 @@ Create exactly ONE excellent short-video concept. The channel covers the FULL te
 - gadgets, accessories, troubleshooting, settings, tech myths, new developments
 Choose topics useful to ordinary Urdu/Hindi-speaking people across South Asia and the diaspora. Avoid being Pakistan-only unless the topic is specifically local; clearly label country-specific rules, prices, codes, laws and services.
 
-Language: natural, simple Roman Urdu understood by Hindi/Urdu speakers. Keep common technology and app terms in English letters in BOTH roman subtitles and Urdu-script TTS text, for example: Setting, Network, Mobile, Wi-Fi, Tech, Internet, Phone, Battery, Update, App, Account, Password, Privacy, Security, WhatsApp, Instagram, TikTok, YouTube, Android, iPhone, Laptop, Browser, Link, Data, Storage, Bluetooth, Location, Permission, Backup, Screenshot, Download, Upload. Do not transliterate these technical terms into Urdu script. Example: roman="Apni Wi-Fi setting check karo." and urdu="اپنی Wi-Fi setting check کرو۔" Keep the rest in natural Urdu script for speech. No music. No sexualized imagery, no girls/women's faces or unrelated people. Use the channel's own anime presenter and original graphics.
+Language: natural, simple Roman Urdu understood by Hindi/Urdu speakers. Keep technology/app terms in English letters in Roman subtitles. In the Urdu TTS field, use natural Urdu script and familiar Urdu phonetic spellings for English tech terms so the Pakistani Urdu voice pronounces them clearly. Example: roman="Apni Wi-Fi setting check karo." and urdu="اپنی وائی فائی سیٹنگ چیک کرو۔" No music. No sexualized imagery, no girls/women's faces or unrelated people. Use the channel's own anime presenter and original graphics.
 
 Truth and ethics:
 - The goal is truthful, responsible, useful content. Never claim "100% verified" unless the evidence supports it.
@@ -121,12 +121,35 @@ def ass_stamp(sec):
     h, r=divmod(cs,360000); m, r=divmod(r,6000); s, cs=divmod(r,100)
     return f"{h}:{m:02}:{s:02}.{cs:02}"
 
+def prepare_urdu_tts(text):
+    # Pronunciation-only conversion: Roman subtitles are not changed.
+    replacements = {
+        "Wi-Fi": "وائی فائی", "wifi": "وائی فائی", "Setting": "سیٹنگ",
+        "Settings": "سیٹنگز", "Network": "نیٹ ورک", "Mobile": "موبائل",
+        "Internet": "انٹرنیٹ", "Phone": "فون", "Battery": "بیٹری",
+        "Update": "اپڈیٹ", "App": "ایپ", "Apps": "ایپس",
+        "Account": "اکاؤنٹ", "Password": "پاس ورڈ", "Privacy": "پرائیویسی",
+        "Security": "سیکیورٹی", "WhatsApp": "واٹس ایپ", "Instagram": "انسٹاگرام",
+        "TikTok": "ٹک ٹاک", "YouTube": "یوٹیوب", "Android": "اینڈرائیڈ",
+        "iPhone": "آئی فون", "Laptop": "لیپ ٹاپ", "Browser": "براؤزر",
+        "Link": "لنک", "Data": "ڈیٹا", "Storage": "اسٹوریج",
+        "Bluetooth": "بلوٹوتھ", "Location": "لوکیشن", "Permission": "پرمیشن",
+        "Backup": "بیک اپ", "Screenshot": "اسکرین شاٹ", "Download": "ڈاؤن لوڈ",
+        "Upload": "اپ لوڈ", "AI": "اے آئی", "ChatGPT": "چیٹ جی پی ٹی",
+        "Google": "گوگل", "Facebook": "فیس بک"
+    }
+    for source in sorted(replacements, key=len, reverse=True):
+        text = re.sub(r"(?<![A-Za-z])" + re.escape(source) + r"(?![A-Za-z])",
+                      replacements[source], text, flags=re.IGNORECASE)
+    return text
+
+
 async def make_audio(segments, audio_path, ass_path):
     pieces, entries, cursor, timings = [], [], 0.0, []
     for i, seg in enumerate(segments, 1):
         raw = OUT / f"tts_raw_{i}.mp3"
         part = OUT / f"tts_part_{i}.mp3"
-        await edge_tts.Communicate(seg["urdu"], VOICE, rate=RATE).save(str(raw))
+        await edge_tts.Communicate(prepare_urdu_tts(seg["urdu"]), VOICE, rate=RATE).save(str(raw))
         run(["ffmpeg","-y","-i",str(raw),"-af",
              "silenceremove=start_periods=1:start_duration=0.08:start_threshold=-42dB:stop_periods=-1:stop_duration=0.10:stop_threshold=-42dB",
              "-c:a","libmp3lame","-q:a","3",str(part)])
@@ -134,11 +157,10 @@ async def make_audio(segments, audio_path, ass_path):
         duration=float(MP3(str(part)).info.length)
         pieces.append(part)
         timings.append((cursor,cursor+duration))
-        # Reveal concise 4-6 word subtitle groups where sentence length allows.
+        # Reveal readable 6-7 word subtitle groups where sentence length allows.
         words=seg["roman"].split()
-        # Aim for 4-6 words per caption card; distribute words evenly.
-        group_count=max(1,(len(words)+5)//6)
-        if len(words)//group_count < 4:
+        group_count=max(1,(len(words)+6)//7)
+        if len(words)//group_count < 6:
             group_count=1
         base,extra=divmod(len(words),group_count)
         chunks=[]
@@ -165,7 +187,7 @@ PlayResX: 1080
 PlayResY: 1920
 [V4+ Styles]
 Format: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding
-Style: Caption,DejaVu Sans,30,&H00FFFFFF,&H0000D4FF,&H00100B21,&H90000000,-1,0,1,2,3,2,90,90,130,1
+Style: Caption,DejaVu Sans,40,&H00FFFFFF,&H0000D4FF,&H00100B21,&H90000000,-1,0,1,2,3,2,90,90,180,1
 [Events]
 Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text
 """
@@ -291,7 +313,7 @@ def make_video(item,index):
         vf=("crop=iw-110:ih-65:0:0,chromakey=0x00D000:0.18:0.08,"
             "scale=980:552:force_original_aspect_ratio=decrease")
         fc=(f"[1:v]{vf}[fg];[0:v][fg]overlay=(W-w)/2:570:shortest=1,"
-            f"subtitles={srt}:force_style='FontName=DejaVu Sans,FontSize=30,Bold=1,PrimaryColour=&H00FFFFFF,OutlineColour=&H00100B21,BorderStyle=1,Outline=2,Shadow=3,Alignment=2,MarginL=90,MarginR=90,MarginV=130'[v]")
+            f"subtitles={srt}:force_style='FontName=DejaVu Sans,FontSize=40,Bold=1,PrimaryColour=&H00FFFFFF,OutlineColour=&H00100B21,BorderStyle=1,Outline=2,Shadow=3,Alignment=2,MarginL=90,MarginR=90,MarginV=180'[v]")
         cmd=["ffmpeg","-y","-loop","1","-i",str(bg),"-stream_loop","-1","-i",str(desk),"-i",str(audio),
              "-filter_complex",fc,"-map","[v]","-map","2:a","-t",str(duration),
              "-c:v","libx264","-preset","veryfast","-c:a","aac","-b:a","128k","-pix_fmt","yuv420p","-movflags","+faststart",str(mp4)]
