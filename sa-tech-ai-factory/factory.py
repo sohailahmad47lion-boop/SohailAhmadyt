@@ -116,26 +116,50 @@ def stamp(sec):
     h, r = divmod(ms, 3600000); m, r = divmod(r, 60000); s, ms = divmod(r, 1000)
     return f"{h:02}:{m:02}:{s:02},{ms:03}"
 
-async def make_audio(segments, audio_path, srt_path):
-    pieces, entries, cursor = [], [], 0.0
+def ass_stamp(sec):
+    cs=int(sec*100)
+    h, r=divmod(cs,360000); m, r=divmod(r,6000); s, cs=divmod(r,100)
+    return f"{h}:{m:02}:{s:02}.{cs:02}"
+
+async def make_audio(segments, audio_path, ass_path):
+    pieces, entries, cursor, timings = [], [], 0.0, []
     for i, seg in enumerate(segments, 1):
         raw = OUT / f"tts_raw_{i}.mp3"
         part = OUT / f"tts_part_{i}.mp3"
         await edge_tts.Communicate(seg["urdu"], VOICE, rate=RATE).save(str(raw))
-        # Trim long leading/trailing TTS silence so sentences flow more naturally.
         run(["ffmpeg","-y","-i",str(raw),"-af",
              "silenceremove=start_periods=1:start_duration=0.08:start_threshold=-42dB:stop_periods=-1:stop_duration=0.10:stop_threshold=-42dB",
              "-c:a","libmp3lame","-q:a","3",str(part)])
         raw.unlink(missing_ok=True)
-        duration = float(MP3(str(part)).info.length)
+        duration=float(MP3(str(part)).info.length)
         pieces.append(part)
-        entries.append(f"{i}\n{stamp(cursor)} --> {stamp(cursor+duration)}\n{seg['roman']}\n")
-        cursor += duration
-    concat = OUT / "concat.txt"
-    concat.write_text("".join(f"file '{p.resolve()}'\n" for p in pieces), encoding="utf-8")
+        timings.append((cursor,cursor+duration))
+        # Reveal only short 2-3 word groups, instead of showing the whole sentence at once.
+        words=seg["roman"].split()
+        chunks=[" ".join(words[j:j+3]) for j in range(0,len(words),3)] or [seg["roman"]]
+        weights=[max(1,len(x.replace(" ",""))) for x in chunks]
+        total=sum(weights)
+        t=cursor
+        for chunk,weight in zip(chunks,weights):
+            span=duration*weight/total
+            entries.append(f"Dialogue: 0,{ass_stamp(t)},{ass_stamp(t+span)},Caption,,0,0,0,,{{\\fad(70,50)}}{chunk}")
+            t+=span
+        cursor+=duration
+    concat=OUT/"concat.txt"
+    concat.write_text("".join(f"file '{p.resolve()}'\\n" for p in pieces),encoding="utf-8")
     run(["ffmpeg","-y","-f","concat","-safe","0","-i",str(concat),"-c","copy",str(audio_path)])
-    srt_path.write_text("\n".join(entries), encoding="utf-8")
-    return cursor
+    header="""[Script Info]
+ScriptType: v4.00+
+PlayResX: 1080
+PlayResY: 1920
+[V4+ Styles]
+Format: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding
+Style: Caption,DejaVu Sans,25,&H00FFFFFF,&H0000D4FF,&H00100B21,&H90000000,-1,0,1,2,3,2,90,90,130,1
+[Events]
+Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text
+"""
+    ass_path.write_text(header+"\\n".join(entries)+"\\n",encoding="utf-8")
+    return cursor,timings
 
 def make_background(item, path):
     W,H=1080,1920
@@ -238,39 +262,86 @@ def make_background(item, path):
     im.save(path)
     return kind
 
-def make_animated_graphic(path, kind):
-    # Transparent looping motion accents over the topic card.
-    frames=[]
-    for frame in range(24):
-        layer=Image.new("RGBA",(1080,1920),(0,0,0,0))
-        draw=ImageDraw.Draw(layer)
-        pulse=frame%12
-        radius=112+pulse*5
-        alpha=max(55,220-pulse*13)
-        draw.ellipse((270-radius,1400-radius,270+radius,1400+radius),
-                     outline=(255,212,0,alpha),width=7)
-        if kind=="WIFI":
-            t=frame/23.0
-            x=int(178+230*t)
-            y=int(1285-45*abs(0.5-t)*2)
-            draw.ellipse((x-13,y-13,x+13,y+13),fill=(255,212,0,235))
-        elif kind=="SHIELD":
-            y=1285+(frame%16)*12
-            draw.line((190,y,350,y),fill=(255,212,0,190),width=6)
-        elif kind=="BATTERY":
-            width=70+(frame%12)*8
-            draw.rounded_rectangle((205,1360,205+width,1440),radius=12,outline=(255,212,0,220),width=6)
-        else:
-            x=185+(frame%24)*8
-            draw.ellipse((x-10,1390,x+10,1410),fill=(255,212,0,220))
-        scan_x=470+int(frame/23*460)
-        draw.rounded_rectangle((scan_x,1318,scan_x+8,1558),radius=4,fill=(255,212,0,125))
-        frames.append(layer)
-    frames[0].save(path,save_all=True,append_images=frames[1:],duration=80,loop=0,disposal=2,transparency=0)
+def visual_kind(text):
+    t=text.lower()
+    if any(k in t for k in ["wi-fi","wifi","internet","network","router","broadband"]): return "WIFI"
+    if any(k in t for k in ["password","privacy","security","hack","phishing","scam","fraud","otp"]): return "SHIELD"
+    if any(k in t for k in ["battery","charging","charger","power"]): return "BATTERY"
+    if any(k in t for k in ["sim","balance","package","telecom","jazz","zong","ufone","telenor"]): return "SIM"
+    if any(k in t for k in ["iphone","android","mobile","phone","smartphone"]): return "PHONE"
+    if any(k in t for k in ["ai","artificial intelligence","chatgpt"]): return "AI"
+    if any(k in t for k in ["laptop","pc","computer","windows"]): return "LAPTOP"
+    if any(k in t for k in ["whatsapp","instagram","tiktok","youtube","facebook","app"]): return "APP"
+    return "TECH"
+
+def make_animated_graphic(path, segments, timings):
+    frames, frame_durations = [], []
+    names={"WIFI":"CONNECTIVITY","SHIELD":"DIGITAL SAFETY","BATTERY":"PHONE CARE",
+           "SIM":"MOBILE NETWORK","PHONE":"SMARTPHONE GUIDE","AI":"AI TOOLKIT",
+           "LAPTOP":"COMPUTER TIPS","APP":"APP GUIDE","TECH":"TECH EXPLAINED"}
+    labels={"WIFI":["Router","Phone","Laptop"],"SHIELD":["Protect account","Check access","Avoid risky links"],
+            "BATTERY":["Battery health","Charging","Power settings"],"SIM":["SIM settings","Network","Account control"],
+            "PHONE":["Phone settings","Useful features","Quick checks"],"AI":["Prompt","AI result","Verify facts"],
+            "LAPTOP":["System settings","Performance","Updates"],"APP":["App settings","Privacy","Smart usage"],
+            "TECH":["Understand","Check facts","Take action"]}
+    for seg,(begin,finish) in zip(segments,timings):
+        kind=visual_kind(seg["roman"])
+        for frame in range(8):
+            layer=Image.new("RGBA",(1080,1920),(0,0,0,0))
+            d=ImageDraw.Draw(layer)
+            yellow=(255,212,0); white=(255,255,255); navy=(18,31,65)
+            d.rounded_rectangle((76,1190,1004,1580),radius=34,fill=navy,outline=yellow,width=4)
+            d.text((120,1230),names[kind],font=font(30,True),fill=yellow)
+            cx,cy=270,1400
+            pulse=frame%8
+            radius=92+pulse*4
+            d.ellipse((cx-radius,cy-radius,cx+radius,cy+radius),outline=(255,212,0,220-pulse*12),width=6)
+            if kind=="WIFI":
+                d.arc((cx-95,cy-90,cx+95,cy+105),205,335,fill=yellow,width=12)
+                d.arc((cx-60,cy-50,cx+60,cy+85),205,335,fill=white,width=9)
+                d.ellipse((cx-12,cy+40,cx+12,cy+64),fill=yellow)
+                d.rounded_rectangle((cx-115,cy+75,cx+115,cy+130),radius=12,outline=white,width=5)
+            elif kind=="SHIELD":
+                pts=[(cx,cy-105),(cx+88,cy-62),(cx+72,cy+48),(cx,cy+105),(cx-72,cy+48),(cx-88,cy-62)]
+                d.polygon(pts,outline=yellow,fill=(28,49,90))
+                d.line((cx-42,cy,cx-8,cy+35,cx+48,cy-38),fill=white,width=12)
+            elif kind=="BATTERY":
+                d.rounded_rectangle((cx-105,cy-55,cx+100,cy+55),radius=16,outline=white,width=8)
+                d.rectangle((cx+100,cy-20,cx+120,cy+20),fill=white)
+                d.rounded_rectangle((cx-85,cy-35,cx-85+35+pulse*13,cy+35),radius=8,fill=yellow)
+            elif kind=="SIM":
+                pts=[(cx-70,cy-100),(cx+30,cy-100),(cx+75,cy-55),(cx+75,cy+100),(cx-70,cy+100)]
+                d.polygon(pts,outline=yellow,fill=(28,49,90))
+                d.rectangle((cx-30,cy-35,cx+40,cy+55),outline=white,width=6)
+            elif kind=="PHONE":
+                d.rounded_rectangle((cx-65,cy-115,cx+65,cy+115),radius=20,outline=white,width=8)
+                d.rounded_rectangle((cx-45,cy-80,cx+45,cy+75),radius=8,outline=yellow,width=4)
+            elif kind=="LAPTOP":
+                d.rounded_rectangle((cx-100,cy-90,cx+100,cy+55),radius=10,outline=white,width=8)
+                d.polygon([(cx-130,cy+70),(cx+130,cy+70),(cx+100,cy+95),(cx-100,cy+95)],fill=yellow)
+            elif kind=="APP":
+                for ox,oy in [(-42,-42),(42,-42),(-42,42),(42,42)]:
+                    d.rounded_rectangle((cx+ox-30,cy+oy-30,cx+ox+30,cy+oy+30),radius=12,fill=yellow)
+            elif kind=="AI":
+                d.ellipse((cx-85,cy-85,cx+85,cy+85),outline=yellow,width=9)
+                d.text((cx-38,cy-42),"AI",font=font(68,True),fill=white)
+            else:
+                d.text((cx-65,cy-25),"TECH",font=font(40,True),fill=white)
+            for j,label in enumerate(labels[kind]):
+                yy=1320+j*78
+                d.rounded_rectangle((470,yy,940,yy+58),radius=16,fill=(28,49,90))
+                d.ellipse((492,yy+19,512,yy+39),fill=yellow)
+                d.text((532,yy+11),label,font=font(25,True),fill=white)
+            scan_x=470+int(frame/7*420)
+            d.rounded_rectangle((scan_x,1318,scan_x+7,1558),radius=3,fill=(255,212,0,125))
+            frames.append(layer)
+            frame_durations.append(max(80,int((finish-begin)*1000/8)))
+    frames[0].save(path,save_all=True,append_images=frames[1:],duration=frame_durations,
+                   loop=0,disposal=2,transparency=0)
 
 def make_video(item,index):
     slug=re.sub(r"[^a-z0-9]+","-",item["title"].lower()).strip("-")[:40] or f"video-{index}"
-    audio=OUT/f"{index}-{slug}.mp3"; srt=OUT/f"{index}-{slug}.srt"
+    audio=OUT/f"{index}-{slug}.mp3"; srt=OUT/f"{index}-{slug}.ass"
     bg=OUT/f"{index}-{slug}-bg.png"; mp4=OUT/f"{index}-{slug}.mp4"
     segments=item.get("segments",[])
     if not 8 <= len(segments) <= 10: raise ValueError("Expected 8-10 aligned Roman Urdu/Urdu subtitle segments.")
@@ -289,7 +360,7 @@ def make_video(item,index):
             "scale=980:552:force_original_aspect_ratio=decrease")
         fc=(f"[1:v]{vf}[fg];[0:v][fg]overlay=(W-w)/2:570:shortest=1[base];"
             f"[3:v]format=rgba[anim];[base][anim]overlay=0:0:shortest=1,"
-            f"subtitles={srt}:force_style='FontName=DejaVu Sans,FontSize=25,PrimaryColour=&H00FFFFFF,OutlineColour=&H00100B21,BorderStyle=1,Outline=3,Shadow=1,Alignment=2,MarginL=90,MarginR=90,MarginV=75'[v]")
+            f"subtitles={srt}:force_style='FontName=DejaVu Sans,FontSize=25,Bold=1,PrimaryColour=&H00FFFFFF,OutlineColour=&H00100B21,BorderStyle=1,Outline=2,Shadow=3,Alignment=2,MarginL=90,MarginR=90,MarginV=130'[v]")
         cmd=["ffmpeg","-y","-loop","1","-i",str(bg),"-stream_loop","-1","-i",str(desk),"-i",str(audio),
              "-stream_loop","-1","-i",str(animation),"-filter_complex",fc,"-map","[v]","-map","2:a","-t",str(duration),
              "-c:v","libx264","-preset","veryfast","-c:a","aac","-b:a","128k","-pix_fmt","yuv420p","-movflags","+faststart",str(mp4)]
