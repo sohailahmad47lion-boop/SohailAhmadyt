@@ -15,7 +15,7 @@ if not API_KEY:
 
 MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite")
 VOICE = os.environ.get("TTS_VOICE", "ur-PK-AsadNeural")
-RATE = os.environ.get("TTS_RATE", "+15%")
+RATE = os.environ.get("TTS_RATE", "+20%")
 client = genai.Client(api_key=API_KEY)
 
 def fetch_private_presenter():
@@ -55,7 +55,7 @@ def fetch_private_presenter():
 PROMPT = """
 You are the editorial researcher and scriptwriter for SA Tech, a Roman Urdu technology-awareness channel for Urdu/Hindi-speaking audiences in Pakistan, India, Bangladesh, Nepal and diaspora communities in the Gulf, UK, USA and elsewhere.
 
-Create exactly TWO distinct short-video concepts. The channel covers the FULL technology and digital-life space, not only SIM or WhatsApp:
+Create exactly ONE excellent short-video concept. The channel covers the FULL technology and digital-life space, not only SIM or WhatsApp:
 - phones, Android, iPhone, laptops, PCs, apps, software, operating systems, updates
 - internet, Wi-Fi, broadband, telecom, SIM, mobile balance, packages, networks
 - AI tools, websites, online services, digital productivity
@@ -76,7 +76,7 @@ Truth and ethics:
 - No defamatory claims against named companies or people without strong, attributable evidence.
 - Avoid clickbait, fake urgency and guaranteed earning claims.
 
-Each video should have a clear hook, practical explanation and useful takeaway. Spoken content should be concise and engaging. Return 8-12 short aligned sentence segments per video. Each segment must contain both "roman" (spoken subtitle) and "urdu" (same sentence in Urdu script for the Urdu voice). Preserve exact meaning and order. Do not return a single script field.
+Each video should have a clear hook, practical explanation and useful takeaway. Spoken content should be concise and engaging. Return 8-10 short aligned sentence segments for the single video. Use energetic, confident, conversational delivery: strong opening, active verbs, short sentences, no filler, no robotic formal wording. Keep each spoken sentence compact (roughly 5-12 words where natural). Add punctuation that guides lively but clear TTS delivery. Avoid ellipses and long comma chains. Each segment must contain both "roman" (spoken subtitle) and "urdu" (same sentence in Urdu script for the Urdu voice). Preserve exact meaning and order. Do not return a single script field.
 
 Return ONLY valid JSON:
 {
@@ -88,8 +88,7 @@ Return ONLY valid JSON:
       "caption": "Roman Urdu caption including region caveat if needed",
       "hashtags": ["#..."],
       "sources": ["https://..."]
-    },
-    { ... second distinct video ... }
+    }
   ]
 }
 """
@@ -115,8 +114,14 @@ def stamp(sec):
 async def make_audio(segments, audio_path, srt_path):
     pieces, entries, cursor = [], [], 0.0
     for i, seg in enumerate(segments, 1):
+        raw = OUT / f"tts_raw_{i}.mp3"
         part = OUT / f"tts_part_{i}.mp3"
-        await edge_tts.Communicate(seg["urdu"], VOICE, rate=RATE).save(str(part))
+        await edge_tts.Communicate(seg["urdu"], VOICE, rate=RATE).save(str(raw))
+        # Trim long leading/trailing TTS silence so sentences flow more naturally.
+        run(["ffmpeg","-y","-i",str(raw),"-af",
+             "silenceremove=start_periods=1:start_duration=0.08:start_threshold=-42dB:stop_periods=-1:stop_duration=0.10:stop_threshold=-42dB",
+             "-c:a","libmp3lame","-q:a","3",str(part)])
+        raw.unlink(missing_ok=True)
         probe = subprocess.check_output(["ffprobe","-v","error","-show_entries","format=duration","-of","default=nw=1:nk=1",str(part)], text=True)
         duration = float(probe.strip())
         pieces.append(part)
@@ -149,7 +154,7 @@ def make_video(item,index):
     audio=OUT/f"{index}-{slug}.mp3"; srt=OUT/f"{index}-{slug}.srt"
     bg=OUT/f"{index}-{slug}-bg.png"; mp4=OUT/f"{index}-{slug}.mp4"
     segments=item.get("segments",[])
-    if not 8 <= len(segments) <= 12: raise ValueError("Expected 8-12 aligned Roman Urdu/Urdu subtitle segments.")
+    if not 8 <= len(segments) <= 10: raise ValueError("Expected 8-10 aligned Roman Urdu/Urdu subtitle segments.")
     for seg in segments:
         if not seg.get("roman") or not seg.get("urdu"): raise ValueError("A segment is missing Roman Urdu or Urdu script.")
     duration=asyncio.run(make_audio(segments,audio,srt))
@@ -182,7 +187,7 @@ def main():
         config={"temperature":0.35,"response_mime_type":"application/json"})
     data=json.loads(response.text)
     videos=data.get("videos",[])
-    if len(videos)!=2: raise ValueError("Gemini must return exactly two videos.")
+    if len(videos)!=1: raise ValueError("Gemini must return exactly one video.")
     (OUT/"daily_plan.json").write_text(json.dumps(videos,ensure_ascii=False,indent=2),encoding="utf-8")
     for i,item in enumerate(videos,1): make_video(item,i)
     for p in ASSETS.glob('*'):
