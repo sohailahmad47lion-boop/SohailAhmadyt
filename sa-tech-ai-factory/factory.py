@@ -296,6 +296,7 @@ def make_background(item, path):
     return kind
 
 def make_video(item,index):
+    # Re-test after accepting MOV source files.
     # TEMPORARY_TEMPLATE_TEST: validate the complete template render in GitHub Actions.
     slug=re.sub(r"[^a-z0-9]+","-",item["title"].lower()).strip("-")[:40] or f"video-{index}"
     audio=OUT/f"{index}-{slug}.mp3"; ass=OUT/f"{index}-{slug}.ass"; mp4=OUT/f"{index}-{slug}.mp4"
