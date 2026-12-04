@@ -88,7 +88,9 @@ Truth and ethics:
 - The goal is truthful, responsible, useful content. Never claim "100% verified" unless the evidence supports it.
 - Do not invent statistics, quotes, prices, codes, laws, features, dates or allegations.
 - Prefer primary sources: official product/vendor help pages, telecom operators, regulators, government notices, security advisories and original documentation. Use reputable independent reporting when primary evidence is unavailable.
-- Use Google Search results as research evidence, not memory. Prefer primary sources: official product/vendor release notes, support pages, security advisories, regulators, standards bodies and government notices. Use reputable independent reporting (Reuters, AP, BBC, The Verge, Ars Technica) for context when needed.\n- Provide 2-4 source URLs actually present in the Google Search grounding citations returned for this request. Never invent or guess a URL. At least one source should be an official primary source when one exists. State which country/region each fact applies to.\n- Focus on the date in the prompt and developments from the last 72 hours. Include publication/update dates in the research note. If an item is older, explain why it remains relevant.
+- Use Google Search results as research evidence, not memory. Prefer primary sources: official product/vendor release notes, support pages, security advisories, regulators, standards bodies and government notices. Use reputable independent reporting (Reuters, AP, BBC, The Verge, Ars Technica) for context when needed.
+- Provide 2-4 source URLs actually present in the Google Search grounding citations returned for this request. Never invent or guess a URL. At least one source should be an official primary source when one exists. State which country/region each fact applies to.
+- Focus on the date in the prompt and developments from the last 72 hours. Include publication/update dates in the research note. If an item is older, explain why it remains relevant.
 - If the claim cannot be verified, do not state it as fact. Explain uncertainty or choose another topic.
 - Direct on-screen proof is not always possible. In that case explain the evidence accurately, cite/link sources in the caption/description, and do not pretend a screen recording or personal test was performed.
 - No defamatory claims against named companies or people without strong, attributable evidence.
@@ -107,6 +109,7 @@ Return ONLY valid JSON:
       "hook": "Roman Urdu opening hook",
       "segments": [{"roman": "one short Roman Urdu spoken sentence", "urdu": "same sentence in Urdu script for TTS"}],
       "caption": "Roman Urdu caption including region caveat if needed",
+      "research_note": "Dated concise summary of what was checked, with publication/update dates and country/region scope",
       "hashtags": ["#..."],
       "sources": ["https://..."]
     }
