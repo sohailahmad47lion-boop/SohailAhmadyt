@@ -12,14 +12,14 @@ permissions:
 jobs:
   generate:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Install FFmpeg and fonts
+      - name: Check preinstalled render tools
         run: |
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg fonts-dejavu-core
+          command -v ffmpeg
+          ffmpeg -version | head -n 1
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
