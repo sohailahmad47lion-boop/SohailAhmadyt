@@ -454,9 +454,18 @@ def main():
             response = client.models.generate_content(model=model_name, contents=prompt,
                 config=types.GenerateContentConfig(temperature=0.25, tools=[types.Tool(google_search=types.GoogleSearch())]))
         except Exception as exc:
-            feedback = f'Grounded research call failed: {exc}'
-            print(feedback)
-            continue
+            feedback = f'Grounded research call failed: {type(exc).__name__}: {exc}'
+            print(feedback + ' — trying RSS-only research mode once.')
+            try:
+                response = client.models.generate_content(
+                    model=model_name,
+                    contents=research_prompt + '\\n\\nIMPORTANT: Google Search grounding is unavailable for this attempt. Use only the supplied live RSS items as evidence. Cite exact URLs from those items. Do not invent sources or unsupported claims.',
+                    config=types.GenerateContentConfig(temperature=0.25)
+                )
+            except Exception as fallback_exc:
+                feedback = f'RSS-only AI fallback also failed: {type(fallback_exc).__name__}: {fallback_exc}'
+                print(feedback)
+                continue
         grounded_urls = get_grounded_source_urls(response)
         try:
             raw_text = response.text or ''
