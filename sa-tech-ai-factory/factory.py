@@ -347,7 +347,7 @@ def main():
     for model_name in model_candidates:
         print(f"Trying script model: {model_name}")
         for attempt in range(1, 4):
-            prompt = PROMPT if not feedback else PROMPT + "\\n\\nCORRECTION REQUIRED: " + feedback + " Return exactly ONE video with 8 to 10 segments. Every segment MUST contain both roman and urdu strings. Do not omit segments."
+            prompt = PROMPT if not feedback else PROMPT + "\n\nCORRECTION REQUIRED: " + feedback + " Return exactly ONE video with 8 to 10 segments. Every segment MUST contain both roman and urdu strings. Do not omit segments."
             try:
                 response = client.models.generate_content(model=model_name, contents=prompt,
                     config={"temperature":0.25, "response_mime_type":"application/json"})
