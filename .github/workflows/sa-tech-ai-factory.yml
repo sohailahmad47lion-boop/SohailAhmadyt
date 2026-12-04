@@ -1,4 +1,5 @@
 name: SA Tech AI Factory
+# Daily video generation workflow.
 
 on:
   push:
