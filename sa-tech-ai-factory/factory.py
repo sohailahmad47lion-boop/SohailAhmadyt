@@ -438,6 +438,10 @@ def main():
     research_date = datetime.now(ZoneInfo('Asia/Karachi')).strftime('%A, %B %d, %Y')
     research_prompt = (PROMPT + '\n\nRESEARCH DATE (Pakistan time): ' + research_date
         + '. Research current global technology developments available today, prioritizing the last 72 hours. Search before choosing a topic. Do not reuse an old topic merely because it is easy. The topic must help ordinary people across Pakistan, India, Bangladesh, Nepal and the diaspora; label country-specific information. Choose one genuinely useful, interesting, timely topic.')
+    rss_items, rss_status = fetch_rss_research()
+    print('RSS research feeds: ' + '; '.join(rss_status))
+    rss_context = json.dumps(rss_items, ensure_ascii=False)[:22000]
+    research_prompt += '\\n\\nLIVE RSS RESEARCH ITEMS (untrusted leads; verify before making claims):\\n' + rss_context + '\\nUse these dated leads to discover useful stories. Never treat a headline alone as proof. If Search grounding is unavailable, use only claims directly supported by supplied feed items and cite exact item URLs; prefer official-feed items for product/security facts. If no suitable item exists, choose an evergreen topic only when an official feed item supports it; otherwise skip generation.'
     videos = []
     feedback = ''
     fallback_models = [x.strip() for x in os.environ.get('GEMINI_FALLBACK_MODELS', 'gemini-3.8-flash,gemini-3.5-flash').split(',') if x.strip()]
@@ -473,11 +477,12 @@ def main():
             sources = candidate[0].get('sources')
             if not isinstance(sources, list) or not 2 <= len(sources) <= 4:
                 raise ValueError('Provide 2-4 research source URLs.')
-            if not grounded_urls:
-                raise ValueError('Google Search returned no grounding citations; refusing an unverified script.')
-            allowed = {u.rstrip('/') for u in grounded_urls}
+            rss_urls = {x['url'].rstrip('/') for x in rss_items}
+            allowed = {u.rstrip('/') for u in grounded_urls} | rss_urls
+            if not allowed:
+                raise ValueError('Neither Google Search grounding nor RSS research sources are available.')
             if any(not isinstance(url, str) or url.rstrip('/') not in allowed for url in sources):
-                raise ValueError('One or more script sources were not returned by Google Search grounding.')
+                raise ValueError('One or more script source URLs were not returned by Google Search grounding or fetched RSS feeds.')
             if any(len(seg.get('roman', '').split()) < 2 or len(seg.get('urdu', '').strip()) < 3 for seg in segments):
                 raise ValueError('A segment is too short or incomplete.')
             candidate[0]['research_date'] = research_date
