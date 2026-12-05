@@ -83,7 +83,7 @@ Create exactly ONE excellent short-video concept. The channel covers the FULL te
 - gadgets, accessories, troubleshooting, settings, tech myths, new developments
 Choose topics useful to ordinary Urdu/Hindi-speaking people across South Asia and the diaspora. Avoid being Pakistan-only unless the topic is specifically local; clearly label country-specific rules, prices, codes, laws and services.
 
-Language: natural, simple Roman Urdu understood by Hindi/Urdu speakers. Keep technology/app terms in English letters in Roman subtitles. In the Urdu TTS field, write genuinely natural, conversational Urdu in Urdu script, but KEEP common English technology words in English letters exactly as English (for example Setting, Mobile, Sensitive, Wi-Fi, Network, Game, App, Password, Update, Account, VPN, Browser, Login). Do not transliterate these English terms into Urdu script and do not replace them with Urdu equivalents. Use natural Urdu grammar around them. The voice should sound clear and conversational for audiences across Pakistan, India, Bangladesh, Nepal and Urdu/Hindi-speaking diaspora. Roman subtitles must retain the same English technical terms in English letters. Roman subtitle words MUST have correct spaces; never join words such as "bilkul secure" into "bilkulsecure". Example: roman="Apni Wi-Fi setting check karo." and urdu="اپنی وائی فائی سیٹنگ چیک کرو۔" No music. No sexualized imagery, no girls/women's faces or unrelated people. Use the supplied animated studio template as the full-screen background. Show only large yellow Roman Urdu caption phrases in its empty upper grid area; do not add extra graphic panels, icons, music, or a second presenter.
+Language: natural, simple Roman Urdu understood by Hindi/Urdu speakers. Keep technology/app terms in English letters in Roman subtitles. In the Urdu TTS field, write genuinely natural, conversational Urdu in Urdu script, but KEEP common English technology words in English letters exactly as English (for example Setting, Mobile, Sensitive, Wi-Fi, Network, Game, App, Password, Update, Account, VPN, Browser, Login). Do not transliterate these English terms into Urdu script and do not replace them with Urdu equivalents. Use natural Urdu grammar around them. The voice should sound clear and conversational for audiences across Pakistan, India, Bangladesh, Nepal and Urdu/Hindi-speaking diaspora. Roman subtitles must retain the same English technical terms in English letters. Roman subtitle words MUST have correct spaces; never join words such as "bilkul secure" into "bilkulsecure". Example: roman="Apni Wi-Fi setting check karo." and urdu="اپنی وائی فائی سیٹنگ چیک کرو۔" No music. No sexualized imagery, no girls/women's faces or unrelated people. Use the supplied animated studio template as the full-screen background. Show only large yellow Roman Urdu caption phrases in the clear lower caption area BELOW the presenter; never cover the presenter's face or body; do not add extra graphic panels, icons, music, or a second presenter.
 
 Truth and ethics:
 - The goal is truthful, responsible, useful content. Never claim "100% verified" unless the evidence supports it.
@@ -301,9 +301,9 @@ async def make_audio(segments, audio_path, ass_path):
         t=cursor
         for chunk,weight in zip(chunks,weights):
             span=duration*weight/total
-            # Pin each phrase in the upper grid, safely below the creator watermark.
+            # Place each phrase in the lower caption lane BELOW the presenter, clear of the creator watermark.
             safe_chunk = wrap_caption(chunk)
-            entries.append(f"Dialogue: 0,{ass_stamp(t)},{ass_stamp(t+span)},Caption,,0,0,0,,{{\\an8\\pos(360,320)\\fad(70,50)}}{safe_chunk}")
+            entries.append(f"Dialogue: 0,{ass_stamp(t)},{ass_stamp(t+span)},Caption,,0,0,0,,{{\\an8\\pos(360,1050)\\fad(70,50)}}{safe_chunk}")
             t+=span
         cursor+=duration
     concat=OUT/"concat.txt"
